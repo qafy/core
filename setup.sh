@@ -21,7 +21,7 @@ if [ -z "${NO_SYSTEM}" ]; then
 fi
 
 # install tooling for invoke based installation
-${PYTHON} -m pip install --user pipx==0.16.4
+${PYTHON} -m pip install pipx==0.16.4
 ${PYTHON} -m pipx ensurepath
 export PATH=$PATH:~/.local/bin
 pipx install invoke==1.4.1

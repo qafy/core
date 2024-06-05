@@ -52,7 +52,7 @@ static void usage(int status, char *fmt, ...)
   }
   fprintf(output,
 	  "Usage: %s [-h|-V] [-v] [-n] [-C <chdir>] [-l <logfile>] "
-	  "[-p <pidfile>] -c <control channel>\n\n"
+	  "[-p <pidfile>] [-o <overlaydir>] -c <control channel>\n\n"
 	  "Linux namespace container server daemon runs as PID 1 in the "
 	  "container. \nNormally this process is launched automatically by the "
 	  "CORE daemon.\n\nOptions:\n"
@@ -64,6 +64,7 @@ static void usage(int status, char *fmt, ...)
 	  "  -C  change to the specified <chdir> directory\n"
 	  "  -l  log output to the specified <logfile> file\n"
 	  "  -p  write process id to the specified <pidfile> file\n"
+    "  -o  use <overlaydir> for overlayfs files\n"
 	  "  -c  establish the specified <control channel> for receiving "
 	  "control commands\n",
 	  __progname);
@@ -152,13 +153,14 @@ int main(int argc, char *argv[])
   int newnetns = 1;
   char *ctrlchnlname = NULL, *logfilename = NULL, *chdirname = NULL;
   char *pidfilename = NULL;
+  char *overlaydirname = NULL;
   extern const char *__progname;
 
   for (;;)
   {
     int opt;
 
-    if ((opt = getopt_long(argc, argv, "c:C:l:nvVhp:", longopts, NULL)) == -1)
+    if ((opt = getopt_long(argc, argv, "c:C:l:nvVhp:o:", longopts, NULL)) == -1)
       break;
 
     switch (opt)
@@ -181,6 +183,10 @@ int main(int argc, char *argv[])
 
     case 'p':
       pidfilename = optarg;
+      break;
+
+    case 'o':
+      overlaydirname = optarg;
       break;
 
     case 'v':
@@ -217,7 +223,7 @@ int main(int argc, char *argv[])
   /* XXX others? */
 
   vnodeserver = vnoded(newnetns, ctrlchnlname, logfilename, pidfilename,
-		       chdirname);
+		       overlaydirname, chdirname);
   if (vnodeserver == NULL)
     ERRX(1, "vnoded() failed");
 
