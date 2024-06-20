@@ -12,6 +12,9 @@ from typing import Optional, List
 
 from invoke import task, Context
 
+if not hasattr(inspect, 'getargspec'):
+    inspect.getargspec = inspect.getfullargspec
+
 DAEMON_DIR: str = "daemon"
 DEFAULT_PREFIX: str = "/usr/local"
 OSPFMDR_CHECKOUT: str = "63f07596268873aeff86f252cbc27901369ad50a"
