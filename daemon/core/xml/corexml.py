@@ -234,13 +234,13 @@ class DeviceElement(NodeElement):
 
     def add_services(self) -> None:
         service_elements = etree.Element("services")
-        for service in self.node.services:
+        for service in self.node.services.values():
             etree.SubElement(service_elements, "service", name=service.name)
         if service_elements.getchildren():
             self.element.append(service_elements)
 
         config_service_elements = etree.Element("configservices")
-        for name, service in self.node.config_services.items():
+        for name, service in self.node.services.items():
             etree.SubElement(config_service_elements, "service", name=name)
         if config_service_elements.getchildren():
             self.element.append(config_service_elements)
@@ -427,7 +427,7 @@ class CoreXmlWriter:
         for node in self.session.nodes.values():
             if not isinstance(node, CoreNodeBase):
                 continue
-            for name, service in node.config_services.items():
+            for name, service in node.services.items():
                 service_element = etree.SubElement(
                     service_configurations, "service", name=name
                 )

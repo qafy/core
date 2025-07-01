@@ -326,7 +326,7 @@ class CoreGrpcClient:
     def alert(
         self,
         session_id: int,
-        level: wrappers.ExceptionLevel,
+        level: wrappers.AlertLevel,
         source: str,
         text: str,
         node_id: int = None,
@@ -743,23 +743,23 @@ class CoreGrpcClient:
         response = self.stub.SetServiceDefaults(request)
         return response.result
 
-    def get_node_service(
-        self, session_id: int, node_id: int, service: str
-    ) -> wrappers.NodeServiceData:
-        """
-        Get service data for a node.
-
-        :param session_id: session id
-        :param node_id: node id
-        :param service: service name
-        :return: node service data
-        :raises grpc.RpcError: when session or node doesn't exist
-        """
-        request = GetNodeServiceRequest(
-            session_id=session_id, node_id=node_id, service=service
-        )
-        response = self.stub.GetNodeService(request)
-        return wrappers.NodeServiceData.from_proto(response.service)
+    # def get_node_service(
+    #     self, session_id: int, node_id: int, service: str
+    # ) -> wrappers.NodeServiceData:
+    #     """
+    #     Get service data for a node.
+    #
+    #     :param session_id: session id
+    #     :param node_id: node id
+    #     :param service: service name
+    #     :return: node service data
+    #     :raises grpc.RpcError: when session or node doesn't exist
+    #     """
+    #     request = GetNodeServiceRequest(
+    #         session_id=session_id, node_id=node_id, service=service
+    #     )
+    #     response = self.stub.GetNodeService(request)
+    #     return wrappers.NodeServiceData.from_proto(response.service)
 
     def get_node_service_file(
         self, session_id: int, node_id: int, service: str, file_name: str
@@ -952,22 +952,22 @@ class CoreGrpcClient:
         response = self.stub.GetInterfaces(request)
         return list(response.ifaces)
 
-    def get_config_service_defaults(
-        self, session_id: int, node_id: int, name: str
-    ) -> wrappers.ConfigServiceDefaults:
-        """
-        Retrieves config service default values.
-
-        :param session_id: session id to get node from
-        :param node_id: node id to get service data from
-        :param name: name of service to get defaults for
-        :return: config service defaults
-        """
-        request = GetConfigServiceDefaultsRequest(
-            name=name, session_id=session_id, node_id=node_id
-        )
-        response = self.stub.GetConfigServiceDefaults(request)
-        return wrappers.ConfigServiceDefaults.from_proto(response)
+    # def get_config_service_defaults(
+    #     self, session_id: int, node_id: int, name: str
+    # ) -> wrappers.ConfigServiceDefaults:
+    #     """
+    #     Retrieves config service default values.
+    #
+    #     :param session_id: session id to get node from
+    #     :param node_id: node id to get service data from
+    #     :param name: name of service to get defaults for
+    #     :return: config service defaults
+    #     """
+    #     request = GetConfigServiceDefaultsRequest(
+    #         name=name, session_id=session_id, node_id=node_id
+    #     )
+    #     response = self.stub.GetConfigServiceDefaults(request)
+    #     return wrappers.ConfigServiceDefaults.from_proto(response)
 
     def get_node_config_service(
         self, session_id: int, node_id: int, name: str

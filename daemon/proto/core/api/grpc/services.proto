@@ -44,6 +44,16 @@ message ServiceDefaults {
 message Service {
     string group = 1;
     string name = 2;
+    repeated string executables = 3;
+    repeated string dependencies = 4;
+    repeated string directories = 5;
+    repeated string files = 6;
+    repeated string startup = 7;
+    repeated string validate = 8;
+    repeated string shutdown = 9;
+    ServiceValidationMode.Enum validation_mode = 10;
+    int32 validation_timer = 11;
+    float validation_period = 12;
 }
 
 message NodeServiceData {

@@ -16,23 +16,20 @@ import grpc
 from core.api.grpc import client, configservices_pb2, core_pb2
 from core.api.grpc.wrappers import (
     ConfigOption,
-    ConfigService,
-    ConfigServiceDefaults,
+    Service,
+    ServiceDefaults,
     EmaneModelConfig,
     Event,
-    ExceptionEvent,
+    AlertEvent,
     Link,
     LinkEvent,
     LinkType,
     MessageType,
     Node,
     NodeEvent,
-    NodeServiceData,
     NodeType,
     Position,
     Server,
-    ServiceConfig,
-    ServiceFileConfig,
     Session,
     SessionLocation,
     SessionState,
@@ -291,7 +288,7 @@ class CoreClient:
     def handle_cpu_event(self, event: core_pb2.CpuUsageEvent) -> None:
         self.app.after(0, self.app.statusbar.set_cpu, event.usage)
 
-    def handle_exception_event(self, event: ExceptionEvent) -> None:
+    def handle_exception_event(self, event: AlertEvent) -> None:
         logger.info("exception event: %s", event)
         self.app.statusbar.add_alert(event)
 
@@ -364,12 +361,12 @@ class CoreClient:
             for service in core_config.services:
                 group_services = self.services.setdefault(service.group, set())
                 group_services.add(service.name)
-            for service in core_config.config_services:
-                self.config_services[service.name] = service
-                group_services = self.config_services_groups.setdefault(
-                    service.group, set()
-                )
-                group_services.add(service.name)
+            # for service in core_config.config_services:
+            #     self.config_services[service.name] = service
+            #     group_services = self.config_services_groups.setdefault(
+            #         service.group, set()
+            #     )
+            #     group_services.add(service.name)
             # join provided session, create new session, or show dialog to select an
             # existing session
             sessions = self.client.get_sessions()
@@ -560,14 +557,14 @@ class CoreClient:
         except grpc.RpcError as e:
             self.app.show_grpc_exception("Open XML Error", e)
 
-    def get_node_service(self, node_id: int, service_name: str) -> NodeServiceData:
-        node_service = self.client.get_node_service(
-            self.session.id, node_id, service_name
-        )
-        logger.debug(
-            "get node(%s) service(%s): %s", node_id, service_name, node_service
-        )
-        return node_service
+    # def get_node_service(self, node_id: int, service_name: str) -> NodeServiceData:
+    #     node_service = self.client.get_node_service(
+    #         self.session.id, node_id, service_name
+    #     )
+    #     logger.debug(
+    #         "get node(%s) service(%s): %s", node_id, service_name, node_service
+    #     )
+    #     return node_service
 
     def get_node_service_file(
         self, node_id: int, service_name: str, file_name: str
@@ -717,46 +714,46 @@ class CoreClient:
                 )
                 configs.append(config)
         return configs
+    #
+    # def get_service_configs(self) -> list[ServiceConfig]:
+    #     configs = []
+    #     for node in self.session.nodes.values():
+    #         if not nutils.is_container(node):
+    #             continue
+    #         if not node.service_configs:
+    #             continue
+    #         for name, config in node.service_configs.items():
+    #             config = ServiceConfig(
+    #                 node_id=node.id,
+    #                 service=name,
+    #                 files=config.configs,
+    #                 directories=config.dirs,
+    #                 startup=config.startup,
+    #                 validate=config.validate,
+    #                 shutdown=config.shutdown,
+    #             )
+    #             configs.append(config)
+    #     return configs
 
-    def get_service_configs(self) -> list[ServiceConfig]:
-        configs = []
-        for node in self.session.nodes.values():
-            if not nutils.is_container(node):
-                continue
-            if not node.service_configs:
-                continue
-            for name, config in node.service_configs.items():
-                config = ServiceConfig(
-                    node_id=node.id,
-                    service=name,
-                    files=config.configs,
-                    directories=config.dirs,
-                    startup=config.startup,
-                    validate=config.validate,
-                    shutdown=config.shutdown,
-                )
-                configs.append(config)
-        return configs
-
-    def get_service_file_configs(self) -> list[ServiceFileConfig]:
-        configs = []
-        for node in self.session.nodes.values():
-            if not nutils.is_container(node):
-                continue
-            if not node.service_file_configs:
-                continue
-            for service, file_configs in node.service_file_configs.items():
-                for file, data in file_configs.items():
-                    config = ServiceFileConfig(node.id, service, file, data)
-                    configs.append(config)
-        return configs
+    # def get_service_file_configs(self) -> list[ServiceFileConfig]:
+    #     configs = []
+    #     for node in self.session.nodes.values():
+    #         if not nutils.is_container(node):
+    #             continue
+    #         if not node.service_file_configs:
+    #             continue
+    #         for service, file_configs in node.service_file_configs.items():
+    #             for file, data in file_configs.items():
+    #                 config = ServiceFileConfig(node.id, service, file, data)
+    #                 configs.append(config)
+    #     return configs
 
     def get_config_service_rendered(self, node_id: int, name: str) -> dict[str, str]:
         return self.client.get_config_service_rendered(self.session.id, node_id, name)
 
     def get_config_service_defaults(
         self, node_id: int, name: str
-    ) -> ConfigServiceDefaults:
+    ) -> ServiceDefaults:
         return self.client.get_config_service_defaults(self.session.id, node_id, name)
 
     def get_config_service_configs_proto(

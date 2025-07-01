@@ -259,13 +259,22 @@ message Event {
         NodeEvent node_event = 2;
         LinkEvent link_event = 3;
         ConfigEvent config_event = 4;
-        ExceptionEvent exception_event = 5;
+        AlertEvent alert_event = 5;
         FileEvent file_event = 6;
+        AlertEvent alert_even = 7;
     }
-    int32 session_id = 7;
-    string source = 8;
+    int32 session_id = 8;
+    string source = 9;
 }
 
+message AlertEvent {
+    int32 node_id = 1;
+    AlertLevel.Enum level = 2;
+    string source = 3;
+    string date = 4;
+    string text = 5;
+    string opaque = 6;
+}
 message NodeEvent {
     Node node = 1;
     MessageType.Enum message_type = 2;
@@ -299,14 +308,14 @@ message ConfigEvent {
     string opaque = 12;
 }
 
-message ExceptionEvent {
-    int32 node_id = 1;
-    ExceptionLevel.Enum level = 2;
-    string source = 3;
-    string date = 4;
-    string text = 5;
-    string opaque = 6;
-}
+// message ExceptionEvent {
+//     int32 node_id = 1;
+//     ExceptionLevel.Enum level = 2;
+//     string source = 3;
+//     string date = 4;
+//     string text = 5;
+//     string opaque = 6;
+// }
 
 message FileEvent {
     MessageType.Enum message_type = 1;
@@ -530,6 +539,16 @@ message SessionState {
     }
 }
 
+message AlertLevel {
+    enum Enum {
+        DEFAULT = 0;
+        FATAL = 1;
+        ERROR = 2;
+        WARNING = 3;
+        NOTICE = 4;
+
+        }
+    }
 message NodeType {
     enum Enum {
         DEFAULT = 0;
@@ -617,18 +636,20 @@ message Node {
     string emane = 7;
     string icon = 8;
     string image = 9;
-    string server = 10;
-    repeated string config_services = 11;
-    Geo geo = 12;
-    string dir = 13;
-    string channel = 14;
-    int32 canvas = 15;
-    map<string, common.ConfigOption> wlan_config = 16;
-    map<string, common.ConfigOption> mobility_config = 17;
-    map<string, services.NodeServiceConfig> service_configs = 18;
-    map<string, configservices.ConfigServiceConfig> config_service_configs= 19;
-    repeated emane.NodeEmaneConfig emane_configs = 20;
-    map<string, common.ConfigOption> wireless_config = 21;
+    string compose = 10;
+    string compose_name = 11;
+    string server = 12;
+    repeated string config_services = 13;
+    Geo geo = 14;
+    string dir = 15;
+    string channel = 16;
+    int32 canvas = 17;
+    map<string, common.ConfigOption> wlan_config = 18;
+    map<string, common.ConfigOption> mobility_config = 19;
+    map<string, services.NodeServiceConfig> service_configs = 20;
+    map<string, configservices.ConfigServiceConfig> config_service_configs= 21;
+    repeated emane.NodeEmaneConfig emane_configs = 22;
+    map<string, common.ConfigOption> wireless_config = 23;
 }
 
 message Link {

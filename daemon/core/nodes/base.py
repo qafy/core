@@ -20,7 +20,7 @@ from core.errors import CoreCommandError, CoreError
 from core.executables import BASH, MOUNT, TEST, VCMD, VNODED
 from core.nodes.interface import DEFAULT_MTU, CoreInterface
 from core.nodes.netclient import LinuxNetClient, get_net_client
-from core.services.dependencies import ServiceDependencies
+from core.configservice.dependencies import ServiceDependencies
 
 logger = logging.getLogger(__name__)
 
@@ -592,7 +592,7 @@ class CoreNode(CoreNodeBase):
         # add services
         services = options.services
         if not services:
-            services = self.session.service_manager.defaults.get(self.model, [])
+            services = self.session.services.default_services.get(self.model, [])
         logger.info(
             "setting node(%s) model(%s) services: %s",
             self.name,

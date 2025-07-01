@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from core.configservice.base import ConfigService
 
 
-class ConfigServiceDependencies:
+class ServiceDependencies:
     """
     Generates sets of services to start in order of their dependencies.
     """

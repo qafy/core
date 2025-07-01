@@ -134,6 +134,17 @@ class ExceptionLevels(Enum):
     WARNING = 3
     NOTICE = 4
 
+class AlertLevels(Enum):
+    """
+    Exception levels.
+    """
+
+    NONE = 0
+    FATAL = 1
+    ERROR = 2
+    WARNING = 3
+    NOTICE = 4
+
 
 class NetworkPolicy(Enum):
     ACCEPT = "ACCEPT"

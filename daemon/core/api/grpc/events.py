@@ -6,9 +6,8 @@ from typing import Optional
 from core.api.grpc import core_pb2, grpcutils
 from core.api.grpc.grpcutils import convert_link_data
 from core.emulator.data import (
-    ConfigData,
     EventData,
-    ExceptionData,
+    AlertData,
     FileData,
     LinkData,
     NodeData,
@@ -68,39 +67,39 @@ def handle_session_event(event_data: EventData) -> core_pb2.Event:
     return core_pb2.Event(session_event=session_event)
 
 
-def handle_config_event(config_data: ConfigData) -> core_pb2.Event:
-    """
-    Handle configuration event when there is configuration event
+# def handle_config_event(config_data: ConfigData) -> core_pb2.Event:
+#     """
+#     Handle configuration event when there is configuration event
+#
+#     :param config_data: configuration data
+#     :return: configuration event
+#     """
+#     config_event = core_pb2.ConfigEvent(
+#         message_type=config_data.message_type,
+#         node_id=config_data.node,
+#         object=config_data.object,
+#         type=config_data.type,
+#         captions=config_data.captions,
+#         bitmap=config_data.bitmap,
+#         data_values=config_data.data_values,
+#         possible_values=config_data.possible_values,
+#         groups=config_data.groups,
+#         iface_id=config_data.iface_id,
+#         network_id=config_data.network_id,
+#         opaque=config_data.opaque,
+#         data_types=config_data.data_types,
+#     )
+#     return core_pb2.Event(config_event=config_event)
 
-    :param config_data: configuration data
-    :return: configuration event
-    """
-    config_event = core_pb2.ConfigEvent(
-        message_type=config_data.message_type,
-        node_id=config_data.node,
-        object=config_data.object,
-        type=config_data.type,
-        captions=config_data.captions,
-        bitmap=config_data.bitmap,
-        data_values=config_data.data_values,
-        possible_values=config_data.possible_values,
-        groups=config_data.groups,
-        iface_id=config_data.iface_id,
-        network_id=config_data.network_id,
-        opaque=config_data.opaque,
-        data_types=config_data.data_types,
-    )
-    return core_pb2.Event(config_event=config_event)
 
-
-def handle_exception_event(exception_data: ExceptionData) -> core_pb2.Event:
+def handle_exception_event(exception_data: AlertData) -> core_pb2.Event:
     """
     Handle exception event when there is exception event
 
     :param exception_data: exception data
     :return: exception event
     """
-    exception_event = core_pb2.ExceptionEvent(
+    exception_event = core_pb2.AlertEvent(
         node_id=exception_data.node,
         level=exception_data.level.value,
         source=exception_data.source,
@@ -185,9 +184,9 @@ class EventStreamer:
                 event = handle_link_event(data)
             elif isinstance(data, EventData):
                 event = handle_session_event(data)
-            elif isinstance(data, ConfigData):
-                event = handle_config_event(data)
-            elif isinstance(data, ExceptionData):
+            #elif isinstance(data, ConfigData):
+            #    event = handle_config_event(data)
+            elif isinstance(data, AlertData):
                 event = handle_exception_event(data)
             elif isinstance(data, FileData):
                 event = handle_file_event(data)

@@ -10,7 +10,7 @@ import grpc
 
 from core.api.grpc.wrappers import (
     ConfigOption,
-    ConfigServiceData,
+    ServiceData,
     Node,
     ServiceValidationMode,
 )

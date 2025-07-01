@@ -21,9 +21,8 @@ from core.configservice.manager import ConfigServiceManager
 from core.emane.emanemanager import EmaneManager, EmaneState
 from core.emane.nodes import EmaneNet
 from core.emulator.data import (
-    ConfigData,
     EventData,
-    ExceptionData,
+    AlertData,
     FileData,
     InterfaceData,
     LinkData,
@@ -33,7 +32,7 @@ from core.emulator.data import (
 from core.emulator.distributed import DistributedController
 from core.emulator.enumerations import (
     EventTypes,
-    ExceptionLevels,
+    AlertLevels,
     MessageFlags,
     NodeTypes,
 )
@@ -140,7 +139,7 @@ class Session:
 
         # handlers for broadcasting information
         self.event_handlers: list[Callable[[EventData], None]] = []
-        self.exception_handlers: list[Callable[[ExceptionData], None]] = []
+        self.exception_handlers: list[Callable[[AlertData], None]] = []
         self.node_handlers: list[Callable[[NodeData], None]] = []
         self.link_handlers: list[Callable[[LinkData], None]] = []
         self.file_handlers: list[Callable[[FileData], None]] = []
@@ -657,7 +656,7 @@ class Session:
         for handler in self.event_handlers:
             handler(event_data)
 
-    def broadcast_exception(self, exception_data: ExceptionData) -> None:
+    def broadcast_exception(self, exception_data: AlertData) -> None:
         """
         Handle exception data that should be provided to exception handlers.
 
@@ -695,15 +694,15 @@ class Session:
         for handler in self.file_handlers:
             handler(file_data)
 
-    def broadcast_config(self, config_data: ConfigData) -> None:
-        """
-        Handle config data that should be provided to config handlers.
-
-        :param config_data: config data to send out
-        :return: nothing
-        """
-        for handler in self.config_handlers:
-            handler(config_data)
+    # def broadcast_config(self, config_data: ConfigData) -> None:
+    #     """
+    #     Handle config data that should be provided to config handlers.
+    #
+    #     :param config_data: config data to send out
+    #     :return: nothing
+    #     """
+    #     for handler in self.config_handlers:
+    #         handler(config_data)
 
     def broadcast_link(self, link_data: LinkData) -> None:
         """
@@ -789,7 +788,7 @@ class Session:
         except Exception:
             message = f"exception occurred when running {state.name} state hook: {hook}"
             logger.exception(message)
-            self.exception(ExceptionLevels.ERROR, "Session.run_state_hooks", message)
+            self.exception(AlertLevels.ERROR, "Session.run_state_hooks", message)
 
     def add_state_hook(
         self, state: EventTypes, hook: Callable[[EventTypes], None]
@@ -982,7 +981,7 @@ class Session:
             self.sdt.delete_node(node_id)
 
     def exception(
-        self, level: ExceptionLevels, source: str, text: str, node_id: int = None
+        self, level: AlertLevels, source: str, text: str, node_id: int = None
     ) -> None:
         """
         Generate and broadcast an exception event.
@@ -993,7 +992,7 @@ class Session:
         :param node_id: node related to exception
         :return: nothing
         """
-        exception_data = ExceptionData(
+        exception_data = AlertData(
             node=node_id,
             session=self.id,
             level=level,
@@ -1083,7 +1082,7 @@ class Session:
                 if isinstance(node, CoreNodeBase) and node.up:
                     args = (node,)
                     funcs.append((self.services.stop_services, args, {}))
-                    funcs.append((node.stop_config_services, (), {}))
+                    funcs.append((node.stop_services, (), {}))
             utils.threadpool(funcs)
 
         # shutdown emane
@@ -1117,11 +1116,12 @@ class Session:
         logger.info(
             "booting node(%s): config services(%s) services(%s)",
             node.name,
-            ", ".join(node.config_services.keys()),
-            ", ".join(x.name for x in node.services),
+            ", ".join(node.services.keys()),
+            ", ".join(x for x in node.services),
         )
+        #raise Exception("penner   ")
         self.services.boot_services(node)
-        node.start_config_services()
+        node.start_services()
 
     def boot_nodes(self) -> list[Exception]:
         """

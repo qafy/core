@@ -331,7 +331,7 @@ class CoreServices:
         :param node: node to start services on
         :return: nothing
         """
-        boot_paths = ServiceDependencies(node.services).boot_order()
+        boot_paths = ServiceDependencies(node.services.values()).boot_order()
         funcs = []
         for boot_path in boot_paths:
             args = (node, boot_path)
@@ -474,7 +474,7 @@ class CoreServices:
         :param node: node to stop services on
         :return: nothing
         """
-        for service in node.services:
+        for service in node.services.values():
             self.stop_service(node, service)
 
     def stop_service(self, node: CoreNode, service: "CoreServiceType") -> int:
@@ -485,6 +485,7 @@ class CoreServices:
         :param service: service to stop
         :return: status for stopping the services
         """
+
         status = 0
         for args in service.shutdown:
             try:

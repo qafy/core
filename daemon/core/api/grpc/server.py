@@ -1005,7 +1005,7 @@ class CoreGrpcServer(core_pb2_grpc.CoreApiServicer):
         session = self.get_session(request.session_id, context)
         node = self.get_node(session, request.node_id, context, CoreNode)
         service = None
-        for current_service in node.services:
+        for current_service in node.services.values():
             if current_service.name == request.service:
                 service = current_service
                 break
@@ -1017,6 +1017,7 @@ class CoreGrpcServer(core_pb2_grpc.CoreApiServicer):
         if request.action == ServiceAction.START:
             status = session.services.startup_service(node, service, wait=True)
         elif request.action == ServiceAction.STOP:
+
             status = session.services.stop_service(node, service)
         elif request.action == ServiceAction.RESTART:
             status = session.services.stop_service(node, service)
