@@ -4,8 +4,7 @@ After=network.target
 
 [Service]
 Type=simple
-EnvironmentFile=/opt/core/service
-ExecStart=$DAEMON
+ExecStart=/opt/core/venv/bin/core-daemon
 TasksMax=infinity
 
 [Install]
