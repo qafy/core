@@ -373,18 +373,18 @@ def install(
     """
     install core, poetry, scripts, service, and ospf mdr
     """
-    # python_bin = get_env_python()
-    # venv_path = None if local else CORE_VENV_PATH
-    # print(
-    #     f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
-    # )
-    # c.run("sudo -v", hide=True)
-    # p = Progress(verbose)
-    # hide = not verbose
-    # os_info = get_os(install_type)
-    # if not c["run"]["dry"]:
-    #     with p.start("checking for old installations"):
-    #         check_existing_core(c, hide)
+    python_bin = get_env_python()
+    venv_path = None if local else CORE_VENV_PATH
+    print(
+        f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
+    )
+    c.run("sudo -v", hide=True)
+    p = Progress(verbose)
+    hide = not verbose
+    os_info = get_os(install_type)
+    #if not c["run"]["dry"]:
+    with p.start("checking for old installations"):
+        check_existing_core(c, hide)
     # with p.start("installing system dependencies"):
     #     install_system(c, os_info, hide, no_python)
     # with p.start("installing system grpcio-tools"):
