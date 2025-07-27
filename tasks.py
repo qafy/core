@@ -373,12 +373,12 @@ def install(
     """
     install core, poetry, scripts, service, and ospf mdr
     """
-    python_bin = get_env_python()
-    venv_path = None if local else CORE_VENV_PATH
-    print(
-        f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
-    )
-    #c.run("sudo -v", hide=True)
+    # python_bin = get_env_python()
+    # venv_path = None if local else CORE_VENV_PATH
+    # print(
+    #     f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
+    # )
+    c.run("sudo -v", hide=True)
     #p = Progress(verbose)
     # hide = not verbose
     # os_info = get_os(install_type)
