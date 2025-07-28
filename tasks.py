@@ -378,7 +378,7 @@ def install(
     # print(
     #     f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
     # )
-    c.run("sudo -v", hide=True)
+    c.run("ls", hide=True)
     #p = Progress(verbose)
     # hide = not verbose
     # os_info = get_os(install_type)
