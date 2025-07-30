@@ -378,7 +378,7 @@ def install(
     print(
         f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
     )
-    #c.run("sudo -v", hide=True)
+    c.run("echo ilab | sudo -S echo helloworld", hide=True)
     p = Progress(verbose)
     
     hide = not verbose
