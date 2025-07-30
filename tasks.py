@@ -218,14 +218,14 @@ def install_poetry(c: Context, dev: bool, local: bool, hide: bool) -> None:
     python_bin = get_env_python()
     if local:
         with c.cd(DAEMON_DIR):
-            #c.run("poetry build -f wheel", hide=hide)
+            c.run("poetry build -f wheel", hide=hide)
             c.run(f"sudo {python_bin} -m pip install dist/*")
     else:
         args = "" if dev else "--only main"
         with c.cd(DAEMON_DIR):
             c.run(f"sudo mkdir -p {CORE_PATH}", hide=hide)
             c.run(f"sudo {python_bin} -m venv {CORE_VENV_PATH}")
-            #c.run(f"{ACTIVATE_VENV} && {SUDOP} poetry install {args}", hide=hide)
+            c.run(f"{ACTIVATE_VENV} && {SUDOP} poetry install {args}", hide=hide)
             if dev:
                 c.run(f"{ACTIVATE_VENV} && poetry run pre-commit install", hide=hide)
 
