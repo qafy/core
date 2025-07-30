@@ -378,30 +378,31 @@ def install(
     print(
         f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
     )
-    c.run("sudo -v", hide=True)
+    #c.run("sudo -v", hide=True)
     p = Progress(verbose)
+    
     hide = not verbose
     os_info = get_os(install_type)
-    if not c["run"]["dry"]:
-        with p.start("checking for old installations"):
-            check_existing_core(c, hide)
-    with p.start("installing system dependencies"):
-        install_system(c, os_info, hide, no_python)
-    with p.start("installing system grpcio-tools"):
-        install_grpcio(c, hide)
-    with p.start("building core"):
-        build_core(c, hide, prefix)
-    with p.start("installing vnoded/vcmd"):
-        install_core(c, hide)
-    with p.start(f"installing core"):
-        install_poetry(c, dev, local, hide)
-    with p.start("installing scripts, examples, and configuration"):
-        install_core_files(c, local, hide, prefix)
-    with p.start("installing systemd service"):
-        install_service(c, os_info, hide, prefix)
-    if ospf:
-        with p.start("installing ospf mdr"):
-            install_ospf_mdr(c, os_info, hide)
+    #if not c["run"]["dry"]:
+    with p.start("checking for old installations"):
+        check_existing_core(c, hide)
+    # with p.start("installing system dependencies"):
+    #     install_system(c, os_info, hide, no_python)
+    # with p.start("installing system grpcio-tools"):
+    #     install_grpcio(c, hide)
+    # with p.start("building core"):
+    #     build_core(c, hide, prefix)
+    # with p.start("installing vnoded/vcmd"):
+    #     install_core(c, hide)
+    # with p.start(f"installing core"):
+    #     install_poetry(c, dev, local, hide)
+    # with p.start("installing scripts, examples, and configuration"):
+    #     install_core_files(c, local, hide, prefix)
+    # with p.start("installing systemd service"):
+    #     install_service(c, os_info, hide, prefix)
+    # if ospf:
+    #     with p.start("installing ospf mdr"):
+    #         install_ospf_mdr(c, os_info, hide)
         
     print("\ninstall complete!")
 
