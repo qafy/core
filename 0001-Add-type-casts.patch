@@ -1,0 +1,31 @@
+From 06c49cfa9d39e0e3d7f012bacebc1e4ead0841b6 Mon Sep 17 00:00:00 2001
+From: m <ge78pej@mytum.de>
+Date: Thu, 18 Sep 2025 10:13:22 +0200
+Subject: [PATCH] Add type casts
+
+---
+ lib/prefix.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/lib/prefix.c b/lib/prefix.c
+index 29399f6..98b53b1 100644
+--- a/lib/prefix.c
++++ b/lib/prefix.c
+@@ -917,12 +917,12 @@ prefix_default (const struct prefix *p)
+   switch (p->family)
+     {
+     case AF_INET:
+-      return prefix_ipv4_any (p);
++      return prefix_ipv4_any ((const struct prefix_ipv4 *) p);
+       break;
+ 
+ #ifdef HAVE_IPV6
+     case AF_INET6:
+-      return prefix_ipv6_default (p);
++      return prefix_ipv6_default ((const struct prefix_ipv6 *) p);
+       break;
+ #endif /* HAVE_IPV6 */
+ 
+-- 
+2.47.3
+

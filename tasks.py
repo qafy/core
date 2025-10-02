@@ -17,7 +17,7 @@ if not hasattr(inspect, 'getargspec'):
 
 DAEMON_DIR: str = "daemon"
 DEFAULT_PREFIX: str = "/usr/local"
-OSPFMDR_CHECKOUT: str = "63f07596268873aeff86f252cbc27901369ad50a"
+#OSPFMDR_CHECKOUT: str = "63f07596268873aeff86f252cbc27901369ad50a"
 REDHAT_LIKE = {
     "redhat",
     "fedora",
@@ -199,7 +199,7 @@ def install_system(c: Context, os_info: OsInfo, hide: bool, no_python: bool) -> 
 def install_grpcio(c: Context, hide: bool) -> None:
     python_bin = get_env_python()
     c.run(
-        f"{python_bin} -m pip install --break-system-packages grpcio==1.54.2 grpcio-tools==1.54.2",
+        f"{python_bin} -m pip install --break-system-packages protobuf grpcio grpcio-tools",
         hide=hide,
     )
 
@@ -238,11 +238,12 @@ def install_ospf_mdr(c: Context, os_info: OsInfo, hide: bool) -> None:
         c.run("echo ilab | sudo -S apt install -y libtool gawk libreadline-dev git", hide=hide)
     elif os_info.like == OsLike.REDHAT:
         c.run("echo ilab | sudo -S yum install -y libtool gawk readline-devel git", hide=hide)
-    ospf_dir = "../ospf-mdr"
+    ospf_dir = "./ospf-mdr"
     ospf_url = "https://github.com/USNavalResearchLaboratory/ospf-mdr.git"
     c.run(f"git clone {ospf_url} {ospf_dir}", hide=hide)
     with c.cd(ospf_dir):
-        c.run(f"git checkout {OSPFMDR_CHECKOUT}", hide=hide)
+        #c.run(f"git checkout {OSPFMDR_CHECKOUT}", hide=hide)
+        c.run("git apply ../0001-Add-type-casts.patch")
         c.run("./bootstrap.sh", hide=hide)
         c.run(
             "./configure --disable-doc --enable-user=root --enable-group=root "
