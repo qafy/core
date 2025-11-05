@@ -110,7 +110,7 @@ class Session:
         :param mkdir: flag to determine if a directory should be made
         """
         self.id: int = _id
-
+        self.session_id_local = 1000
         # define and create session directory when desired
         self.directory: Path = Path(tempfile.gettempdir()) / f"pycore.{self.id}"
         if mkdir:
@@ -890,6 +890,7 @@ class Session:
         except OSError:
             logger.exception("failed to set permission on %s", self.directory)
 
+    
     def create_node(
         self,
         _class: type[NT],
@@ -912,6 +913,12 @@ class Session:
         :raises core.CoreError: when id of the node to create already exists
         """
         with self.nodes_lock:
+            print(f"WITH THE TYPE{_class}")
+            print(f"ISSUING THE ID: {_id}")
+            if _class == PtpNet:
+                _id = self.session_id_local
+                self.session_id_local = self.session_id_local + 1
+                
             node = _class(self, _id=_id, name=name, server=server, options=options)
             if node.id in self.nodes:
                 node.shutdown()

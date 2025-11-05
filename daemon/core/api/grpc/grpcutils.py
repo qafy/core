@@ -35,7 +35,7 @@ from core.nodes.base import (
 from core.nodes.docker import DockerNode, DockerOptions
 from core.nodes.interface import CoreInterface
 from core.nodes.lxd import LxcNode, LxcOptions
-from core.nodes.network import CoreNetwork, CtrlNet, PtpNet, WlanNode
+from core.nodes.network import CoreNetwork, CtrlNet, PtpNet, WlanNode, SwitchNode
 from core.nodes.podman import PodmanNode, PodmanOptions
 from core.nodes.wireless import WirelessNode
 from core.services.coreservices import CoreService
@@ -286,6 +286,7 @@ def get_config_options(
 def get_node_proto(
     session: Session, node: NodeBase, emane_configs: list[NodeEmaneConfig]
 ) -> core_pb2.Node:
+    print(vars(session))
     """
     Convert CORE node to protobuf representation.
 
@@ -301,12 +302,16 @@ def get_node_proto(
     geo = core_pb2.Geo(
         lat=node.position.lat, lon=node.position.lon, alt=node.position.alt
     )
-    services = [x.name for x in node.services]
+    services = []
+    if isinstance(node, SwitchNode):
+        services = []
+    else:
+        services = [x.name for x in node.services.values()]
     node_dir = None
     config_services = []
     if isinstance(node, CoreNodeBase):
         node_dir = str(node.directory)
-        config_services = [x for x in node.config_services]
+        config_services = [x for x in node.services.values()]
     channel = None
     if isinstance(node, CoreNode):
         channel = str(node.ctrlchnlname)
@@ -358,7 +363,7 @@ def get_node_proto(
     # check for config service configs
     config_service_configs = {}
     if isinstance(node, CoreNode):
-        for service in node.config_services.values():
+        for service in node.services.values():
             if not service.custom_templates and not service.custom_config:
                 continue
             config_service_configs[service.name] = ConfigServiceConfig(
@@ -367,6 +372,37 @@ def get_node_proto(
                 templates=service.custom_templates,
                 config=service.custom_config,
             )
+   
+    #services = []
+    config_services = []
+    args = {
+        'id': node.id,
+        'name': node.name,
+        'emane': emane_model,
+        'model': node.model,
+        'type': node_type.value,
+        'position': position,
+        'geo': geo,
+        'services': services,
+        'icon': node.icon,
+        'image': image,
+        'config_services': config_services,
+        'dir': node_dir,
+        'channel': channel,
+        'canvas': node.canvas,
+        'wlan_config': wlan_config,
+        'wireless_config': wireless_config,
+        'mobility_config': mobility_config,
+        'service_configs': service_configs,
+        'config_service_configs': config_service_configs,
+        'emane_configs': emane_configs,
+    }
+
+    # Print argument names and their types
+    for arg_name, arg_value in args.items():
+        print(f"Argument '{arg_name}' has value: {arg_value} of type: {type(arg_value)}")
+        
+    print(f"NODE ID IS OF TYPE {type(node.id)}")
     return core_pb2.Node(
         id=node.id,
         name=node.name,

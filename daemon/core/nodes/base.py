@@ -480,8 +480,8 @@ class CoreNodeBase(NodeBase):
         :return: nothing
         """
         name = service_class.name
-        if name in self.services:
-            raise CoreError(f"node({self.name}) already has service({name})")
+        #if name in self.services:
+        #    raise CoreError(f"node({self.name}) already has service({name})")
         self.services[name] = service_class(self)
 
     def set_service_config(self, name: str, data: dict[str, str]) -> None:

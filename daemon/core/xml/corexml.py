@@ -828,7 +828,7 @@ class CoreXmlReader:
                 )
             config_service_elements = device_element.find("configservices")
             if config_service_elements is not None:
-                options.config_services.extend(
+                options.services.extend(
                     x.get("name") for x in config_service_elements.iterchildren()
                 )
         if isinstance(options, (DockerOptions, LxcOptions, PodmanOptions)):
@@ -897,7 +897,7 @@ class CoreXmlReader:
             name = configservice_element.get("name")
             node_id = get_int(configservice_element, "node")
             node = self.session.get_node(node_id, CoreNodeBase)
-            service = node.config_services[name]
+            service = node.services[name]
 
             configs_element = configservice_element.find("configs")
             if configs_element is not None:

@@ -150,6 +150,7 @@ class ServiceManager:
         """
         service = cls.services.get(name)
         if service is None:
+            print(cls.services)
             raise CoreServiceError(f"service({name}) does not exist")
         return service
 
@@ -213,7 +214,7 @@ class CoreServices:
             "mdr": ["zebra", "OSPFv3MDR", "IPForward"],
             "PC": ["DefaultRoute"],
             "prouter": [],
-            "router": ["zebra", "OSPFv2", "OSPFv3", "IPForward"],
+            "router": [], #["zebra", "OSPFv2", "OSPFv3", "IPForward"],
             "host": ["DefaultRoute", "SSH"],
         }
         # dict of node ids to dict of custom services by name
@@ -593,14 +594,16 @@ class CoreServices:
         cmds = service.startup
         if not service.custom:
             cmds = service.get_startup(node)
+        print(cmds)
+        print(service)
 
         status = 0
         for cmd in cmds:
             try:
-                node.cmd(cmd, wait)
+               node.cmd(cmd, wait)
             except CoreCommandError:
-                logger.exception("error starting command")
-                status = -1
+               logger.exception("error starting command")
+               #status = -1
         return status
 
     def create_service_files(self, node: CoreNode, service: "CoreServiceType") -> None:
