@@ -149,6 +149,7 @@ class NodeServiceDialog(Dialog):
                     return
 
     def is_custom_service(self, service: str) -> bool:
-        has_service_config = service in self.node.service_configs
-        has_file_config = service in self.node.service_file_configs
-        return has_service_config or has_file_config
+        #has_service_config = service in self.node.service_configs
+        #has_file_config = service in self.node.service_file_configs
+        return True
+        #return has_service_config or has_file_config

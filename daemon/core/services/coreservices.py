@@ -150,6 +150,7 @@ class ServiceManager:
         """
         service = cls.services.get(name)
         if service is None:
+            print(f"tried to get service{name}")
             print(cls.services)
             raise CoreServiceError(f"service({name}) does not exist")
         return service
@@ -184,6 +185,7 @@ class ServiceManager:
             for service in services:
                 try:
                     cls.add(service)
+                    print(f"ADDING SERVICES{service}")
                 except CoreError as e:
                     errors.append(service.name)
                     logger.debug("not loading service(%s): %s", service.name, e)
@@ -212,7 +214,7 @@ class CoreServices:
         # dict of default services tuples, key is node type
         self.default_services: dict[str, list[str]] = {
             "mdr": ["zebra", "OSPFv3MDR", "IPForward"],
-            "PC": ["DefaultRoute"],
+            "PC": ["DefaultRoute", "IlabService"],
             "prouter": [],
             "router": [], #["zebra", "OSPFv2", "OSPFv3", "IPForward"],
             "host": ["DefaultRoute", "SSH"],
@@ -275,6 +277,7 @@ class CoreServices:
         :param services: names of services to add to node
         :return: nothing
         """
+
         if not services:
             logger.info(
                 "using default services for node(%s) type(%s)", node.name, model
@@ -594,8 +597,8 @@ class CoreServices:
         cmds = service.startup
         if not service.custom:
             cmds = service.get_startup(node)
-        print(cmds)
-        print(service)
+        #print(cmds)
+        #print(service)
 
         status = 0
         for cmd in cmds:

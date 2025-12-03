@@ -29,6 +29,8 @@ class ConfigServiceManager:
         :return: service class
         :raises CoreError: when service is not found
         """
+        print(self.services)
+        print(f"getting the name {name}")
         service_class = self.services.get(name)
         if service_class is None:
             raise CoreError(f"service does not exist {name}")
@@ -72,12 +74,15 @@ class ConfigServiceManager:
             configservices.__path__, f"{configservices.__name__}."
         ):
             services = utils.load_module(module_info.name, ConfigService)
+            
             for service in services:
                 try:
                     self.add(service)
                 except CoreError as e:
                     errors.append(service.name)
                     logger.debug("not loading config service(%s): %s", service.name, e)
+            #print(services)
+        print(self.services)
         return errors
 
     def load(self, path: Path) -> list[str]:

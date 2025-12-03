@@ -1268,7 +1268,7 @@ class CoreGrpcServer(core_pb2_grpc.CoreApiServicer):
         session = self.get_session(request.session_id, context)
         node = self.get_node(session, request.node_id, context, CoreNode)
         self.validate_service(request.name, context)
-        service = node.config_services.get(request.name)
+        service = node.services.get(request.name)
         if not service:
             context.abort(
                 grpc.StatusCode.NOT_FOUND, f"unknown node service {request.name}"

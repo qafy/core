@@ -100,6 +100,7 @@ class ConfigServiceConfigDialog(Dialog):
                 self.node.id, self.service_name
             )
             service_config = self.node.config_service_configs.get(self.service_name)
+            service_config = {}
             if service_config:
                 for key, value in service_config.config.items():
                     self.config[key].value = value

@@ -111,8 +111,8 @@ class Zebra(CoreService):
                 cfg += cfgv6
             cfg += "!\n"
 
-        print(node.services)
-        print(type(node.services))
+        #print(node.services)
+        #print(type(node.services))
         for s in node.services.values():
             #print("TEST")
             #print(type(s))

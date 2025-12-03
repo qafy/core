@@ -358,15 +358,15 @@ class CoreClient:
             # get current core configurations services/config services
             core_config = self.client.get_config()
             self.emane_models = sorted(core_config.emane_models)
-            for service in core_config.services:
-                group_services = self.services.setdefault(service.group, set())
-                group_services.add(service.name)
-            # for service in core_config.config_services:
-            #     self.config_services[service.name] = service
-            #     group_services = self.config_services_groups.setdefault(
-            #         service.group, set()
-            #     )
+            # for service in core_config.services:
+            #     group_services = self.services.setdefault(service.group, set())
             #     group_services.add(service.name)
+            for service in core_config.services:
+                self.config_services[service.name] = service
+                group_services = self.config_services_groups.setdefault(
+                    service.group, set()
+                )
+                group_services.add(service.name)
             # join provided session, create new session, or show dialog to select an
             # existing session
             sessions = self.client.get_sessions()

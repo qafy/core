@@ -412,10 +412,13 @@ class CoreXmlWriter:
             self.scenario.append(mobility_configurations)
 
     def write_service_configs(self) -> None:
+        print("WRITING THE XML CONFIGS SERVICES")
         service_configurations = etree.Element("service_configurations")
         service_configs = self.session.services.all_configs()
+        print(f"SERVICE CONFIGS {service_configs}")
         for node_id, service in service_configs:
             service_element = ServiceElement(service)
+            print(f"SERVICE ELEMENT {service_element.element}")
             add_attribute(service_element.element, "node", node_id)
             service_configurations.append(service_element.element)
 

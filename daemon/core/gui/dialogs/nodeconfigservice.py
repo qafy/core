@@ -29,7 +29,7 @@ class NodeConfigServiceDialog(Dialog):
         self.services: Optional[CheckboxList] = None
         self.current: Optional[ListboxScroll] = None
         if services is None:
-            services = set(node.config_services)
+            services = set(node.services)
         self.current_services: set[str] = services
         self.protocol("WM_DELETE_WINDOW", self.click_cancel)
         self.draw()
@@ -155,4 +155,5 @@ class NodeConfigServiceDialog(Dialog):
                     return
 
     def is_custom_service(self, service: str) -> bool:
-        return service in self.node.config_service_configs
+        return True
+        #return service in self.node.config_service_configs
