@@ -2,15 +2,17 @@
 
 ## Setup for CORE
 
-We assume the prior installation of CORE, using a virtual environment. You can
-then adjust your PATH and add an alias to help more conveniently run CORE
-commands.
-
-This can be setup in your **.bashrc**
+We assume the prior installation of CORE, using a virtual environment.
 
 ```shell
-export PATH=$PATH:/opt/core/venv/bin
-alias sudop='sudo env PATH=$PATH'
+# location of all core files
+/opt/core
+
+# location of the virtual environment
+/opt/core/venv
+
+# convenience command for using core's python virtual environment
+core-python
 ```
 
 ## Setup for Chat App
@@ -24,6 +26,7 @@ The following will install chatapp and its scripts into **/usr/local**, which yo
 may need to add to PATH within node to be able to use command directly.
 
 ``` shell
+cd /opt/core/share/tutorials/chatapp
 sudo python3 -m pip install .
 ```
 
@@ -70,12 +73,12 @@ optional arguments:
 
 ### Installing the Chat App Service
 
-1. You will first need to edit **/etc/core/core.conf** to update the config
+1. You will first need to edit **/opt/core/etc/core.conf** to update the custom
    service path to pick up your service
     ``` shell
-    custom_config_services_dir = <path for service>
+    custom_services_dir = <path for service>
     ```
-2. Then you will need to copy/move **chatapp/chatapp_service.py** to the directory
+2. Then you will need to copy/move **/opt/core/share/tutorials/chatapp/chatapp_service.py** to the directory
    configured above
 3. Then you will need to restart the **core-daemon** to pick up this new service
 4. Now the service will be an available option under the group **ChatApp** with

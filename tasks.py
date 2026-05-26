@@ -12,12 +12,9 @@ from typing import Optional, List
 
 from invoke import task, Context
 
-if not hasattr(inspect, 'getargspec'):
-    inspect.getargspec = inspect.getfullargspec
-
 DAEMON_DIR: str = "daemon"
 DEFAULT_PREFIX: str = "/usr/local"
-#OSPFMDR_CHECKOUT: str = "63f07596268873aeff86f252cbc27901369ad50a"
+OSPFMDR_CHECKOUT: str = "63f07596268873aeff86f252cbc27901369ad50a"
 REDHAT_LIKE = {
     "redhat",
     "fedora",
@@ -26,7 +23,7 @@ DEBIAN_LIKE = {
     "ubuntu",
     "debian",
 }
-SUDOP: str = "echo ilab | sudo -S -E env PATH=$PATH"
+SUDOP: str = "sudo -E env PATH=$PATH"
 CORE_PATH: Path = Path("/opt/core")
 CORE_DATA_PATH: Path = CORE_PATH / "share"
 CORE_VENV_PATH: Path = CORE_PATH / "venv"
@@ -169,39 +166,31 @@ def install_system(c: Context, os_info: OsInfo, hide: bool, no_python: bool) -> 
     python_dep = get_env_python_dep()
     if os_info.like == OsLike.DEBIAN:
         c.run(
-            "echo ilab | sudo -S apt install -y automake pkg-config gcc libev-dev nftables "
+            "sudo apt install -y automake pkg-config gcc libev-dev nftables "
             f"iproute2 ethtool tk bash",
             hide=hide,
         )
         if not no_python:
-            c.run(f"echo ilab | sudo -S apt install -y {python_dep}-tk", hide=hide)
+            c.run(f"sudo apt install -y {python_dep}-tk", hide=hide)
     elif os_info.like == OsLike.REDHAT:
         c.run(
-            "echo ilab | sudo -S yum install -y automake pkgconf-pkg-config gcc gcc-c++ "
+            "sudo yum install -y automake pkgconf-pkg-config gcc gcc-c++ "
             f"libev-devel nftables iproute tk ethtool make bash",
             hide=hide,
         )
         if not no_python:
             c.run(
-                f"echo ilab | sudo -S yum install -y {python_dep}-devel {python_dep}-tkinter ",
+                f"sudo yum install -y {python_dep}-devel {python_dep}-tkinter ",
                 hide=hide,
             )
         # centos 8+ does not support netem by default
         if os_info.name == OsName.CENTOS and os_info.version >= 8:
-            c.run("echo ilab | sudo -S yum install -y kernel-modules-extra", hide=hide)
-            if not c.run("echo ilab | sudo -S modprobe sch_netem", warn=True, hide=hide):
+            c.run("sudo yum install -y kernel-modules-extra", hide=hide)
+            if not c.run("sudo modprobe sch_netem", warn=True, hide=hide):
                 print("\nERROR: you need to install the latest kernel")
                 print("run the following, restart, and try again")
-                print("echo ilab | sudo -S yum update")
+                print("sudo yum update")
                 sys.exit(1)
-
-
-def install_grpcio(c: Context, hide: bool) -> None:
-    python_bin = get_env_python()
-    c.run(
-        f"{python_bin} -m pip install --break-system-packages protobuf grpcio grpcio-tools",
-        hide=hide,
-    )
 
 
 def build_core(c: Context, hide: bool, prefix: str = DEFAULT_PREFIX) -> None:
@@ -211,7 +200,7 @@ def build_core(c: Context, hide: bool, prefix: str = DEFAULT_PREFIX) -> None:
 
 
 def install_core(c: Context, hide: bool) -> None:
-    c.run("echo ilab | sudo -S make install", hide=hide)
+    c.run("sudo make install", hide=hide)
 
 
 def install_poetry(c: Context, dev: bool, local: bool, hide: bool) -> None:
@@ -219,31 +208,30 @@ def install_poetry(c: Context, dev: bool, local: bool, hide: bool) -> None:
     if local:
         with c.cd(DAEMON_DIR):
             c.run("poetry build -f wheel", hide=hide)
-            c.run(f"echo ilab | sudo -S {python_bin} -m pip install dist/*")
+            c.run(f"sudo {python_bin} -m pip install dist/*")
     else:
         args = "" if dev else "--only main"
         with c.cd(DAEMON_DIR):
-            c.run(f"echo ilab | sudo -S mkdir -p {CORE_PATH}", hide=hide)
-            c.run(f"echo ilab | sudo -S {python_bin} -m venv {CORE_VENV_PATH}")
+            c.run(f"sudo mkdir -p {CORE_PATH}", hide=hide)
+            c.run(f"sudo {python_bin} -m venv {CORE_VENV_PATH}")
             c.run(f"{ACTIVATE_VENV} && {SUDOP} poetry install {args}", hide=hide)
             if dev:
                 c.run(f"{ACTIVATE_VENV} && poetry run pre-commit install", hide=hide)
 
 
 def install_ospf_mdr(c: Context, os_info: OsInfo, hide: bool) -> None:
-    if c.run("echo ilab | sudo -S which zebra", warn=True, hide=hide):
+    if c.run("sudo which zebra", warn=True, hide=hide):
         print("\nquagga already installed, skipping ospf mdr")
         return
     if os_info.like == OsLike.DEBIAN:
-        c.run("echo ilab | sudo -S apt install -y libtool gawk libreadline-dev git", hide=hide)
+        c.run("sudo apt install -y libtool gawk libreadline-dev git", hide=hide)
     elif os_info.like == OsLike.REDHAT:
-        c.run("echo ilab | sudo -S yum install -y libtool gawk readline-devel git", hide=hide)
-    ospf_dir = "./ospf-mdr"
+        c.run("sudo yum install -y libtool gawk readline-devel git", hide=hide)
+    ospf_dir = "../ospf-mdr"
     ospf_url = "https://github.com/USNavalResearchLaboratory/ospf-mdr.git"
     c.run(f"git clone {ospf_url} {ospf_dir}", hide=hide)
     with c.cd(ospf_dir):
-        #c.run(f"git checkout {OSPFMDR_CHECKOUT}", hide=hide)
-        c.run("git apply ../0001-Add-type-casts.patch")
+        c.run(f"git checkout {OSPFMDR_CHECKOUT}", hide=hide)
         c.run("./bootstrap.sh", hide=hide)
         c.run(
             "./configure --disable-doc --enable-user=root --enable-group=root "
@@ -252,7 +240,7 @@ def install_ospf_mdr(c: Context, os_info: OsInfo, hide: bool) -> None:
             hide=hide,
         )
         c.run("make -j$(nproc)", hide=hide)
-        c.run("echo ilab | sudo -S make install", hide=hide)
+        c.run("sudo make install", hide=hide)
 
 
 def install_service(
@@ -287,7 +275,7 @@ def install_service(
         temp = NamedTemporaryFile("w", delete=False)
         temp.write(service_data)
         temp.close()
-        c.run(f"echo ilab | sudo -S cp {temp.name} {service_file}", hide=hide)
+        c.run(f"sudo cp {temp.name} {service_file}", hide=hide)
     else:
         print(f"ERROR: systemd service path not found: {systemd_dir}")
 
@@ -309,15 +297,15 @@ def install_core_files(c, local=False, verbose=False, prefix=DEFAULT_PREFIX):
             ]
         )
         temp.close()
-        c.run(f"echo ilab | sudo -S cp {temp.name} {core_python}", hide=hide)
-        c.run(f"echo ilab | sudo -S chmod 755 {core_python}", hide=hide)
+        c.run(f"sudo cp {temp.name} {core_python}", hide=hide)
+        c.run(f"sudo chmod 755 {core_python}", hide=hide)
         os.unlink(temp.name)
         core_scripts = CORE_VENV_PATH / "bin/core-*"
-        c.run(f"echo ilab | sudo -S ln -s {core_scripts} {bin_dir}")
+        c.run(f"sudo ln -s {core_scripts} {bin_dir}")
     # install core configuration file
-    c.run(f"echo ilab | sudo -S cp -r -n package/etc {CORE_PATH}", hide=hide)
+    c.run(f"sudo cp -r -n package/etc {CORE_PATH}", hide=hide)
     # install examples
-    c.run(f"echo ilab | sudo -S cp -r package/share {CORE_PATH}", hide=hide)
+    c.run(f"sudo cp -r package/share {CORE_PATH}", hide=hide)
 
 
 @task(
@@ -335,14 +323,12 @@ def build(
     no_python=False,
 ):
     print("setting up to build core packages")
-    c.run("echo ilab | sudo -S -v", hide=True)
+    c.run("sudo -v", hide=True)
     p = Progress(verbose)
     hide = not verbose
     os_info = get_os(install_type)
     with p.start("installing system dependencies"):
         install_system(c, os_info, hide, no_python)
-    with p.start("installing system grpcio-tools"):
-        install_grpcio(c, hide)
     with p.start("building core"):
         build_core(c, hide)
     with p.start(f"building rpm/deb packages"):
@@ -379,9 +365,8 @@ def install(
     print(
         f"installing core using python({python_bin}) venv({venv_path}) prefix({prefix})"
     )
-    c.run("echo ilab | sudo -S echo helloworld", hide=True)
+    c.run("sudo -v", hide=True)
     p = Progress(verbose)
-    
     hide = not verbose
     os_info = get_os(install_type)
     if not c["run"]["dry"]:
@@ -389,8 +374,6 @@ def install(
             check_existing_core(c, hide)
     with p.start("installing system dependencies"):
         install_system(c, os_info, hide, no_python)
-    with p.start("installing system grpcio-tools"):
-        install_grpcio(c, hide)
     with p.start("building core"):
         build_core(c, hide, prefix)
     with p.start("installing vnoded/vcmd"):
@@ -404,7 +387,6 @@ def install(
     if ospf:
         with p.start("installing ospf mdr"):
             install_ospf_mdr(c, os_info, hide)
-        
     print("\ninstall complete!")
 
 
@@ -420,7 +402,7 @@ def install_emane(c, emane_version, verbose=False, install_type=None):
     """
     install emane python bindings into the core virtual environment
     """
-    c.run("echo ilab | sudo -S -v", hide=True)
+    c.run("sudo -v", hide=True)
     p = Progress(verbose)
     hide = not verbose
     os_info = get_os(install_type)
@@ -428,16 +410,16 @@ def install_emane(c, emane_version, verbose=False, install_type=None):
     with p.start("installing system dependencies"):
         if os_info.like == OsLike.DEBIAN:
             c.run(
-                "echo ilab | sudo -S apt install -y gcc g++ automake libtool libxml2-dev "
+                "sudo apt install -y gcc g++ automake libtool libxml2-dev "
                 "libprotobuf-dev libpcap-dev libpcre3-dev uuid-dev pkg-config "
                 f"protobuf-compiler git {python_dep}-protobuf {python_dep}-setuptools",
                 hide=hide,
             )
         elif os_info.like == OsLike.REDHAT:
             if os_info.name == OsName.CENTOS and os_info.version >= 8:
-                c.run("echo ilab | sudo -S yum config-manager --set-enabled PowerTools", hide=hide)
+                c.run("sudo yum config-manager --set-enabled PowerTools", hide=hide)
             c.run(
-                "echo ilab | sudo -S yum install -y autoconf automake git libtool libxml2-devel "
+                "sudo yum install -y autoconf automake git libtool libxml2-devel "
                 "libpcap-devel pcre-devel libuuid-devel make gcc-c++ protobuf-compiler "
                 f"protobuf-devel {python_dep}-setuptools",
                 hide=hide,
@@ -487,16 +469,16 @@ def uninstall(
     )
     hide = not verbose
     p = Progress(verbose)
-    c.run("echo ilab | sudo -S -v", hide=True)
+    c.run("sudo -v", hide=True)
     with p.start("uninstalling core"):
-        c.run("echo ilab | sudo -S make uninstall", hide=hide)
+        c.run("sudo make uninstall", hide=hide)
     with p.start("cleaning build directory"):
         c.run("make clean", hide=hide)
         c.run("./bootstrap.sh clean", hide=hide)
     with p.start(f"uninstalling core"):
         if local:
             python_bin = get_env_python()
-            c.run(f"echo ilab | sudo -S {python_bin} -m pip uninstall -y core", hide=hide)
+            c.run(f"sudo {python_bin} -m pip uninstall -y core", hide=hide)
         else:
             if CORE_VENV_PATH.is_dir():
                 if dev:
@@ -505,22 +487,22 @@ def uninstall(
                             f"{ACTIVATE_VENV} && poetry run pre-commit uninstall",
                             hide=hide,
                         )
-                c.run(f"echo ilab | sudo -S rm -rf {CORE_VENV_PATH}", hide=hide)
+                c.run(f"sudo rm -rf {CORE_VENV_PATH}", hide=hide)
     # remove data files
     with p.start("uninstalling data files"):
-        c.run(f"echo ilab | sudo -S rm -rf {CORE_DATA_PATH}")
+        c.run(f"sudo rm -rf {CORE_DATA_PATH}")
     # remove symlinks
     if not local:
         core_symlinks = Path(prefix) / "bin/core-*"
-        c.run(f"echo ilab | sudo -S rm -f {core_symlinks}", hide=hide)
+        c.run(f"sudo rm -f {core_symlinks}", hide=hide)
     # remove service
     systemd_dir = Path("/lib/systemd/system/")
     service_name = "core-daemon.service"
     service_file = systemd_dir.joinpath(service_name)
     if service_file.exists():
         with p.start(f"uninstalling service {service_file}"):
-            c.run(f"echo ilab | sudo -S systemctl disable {service_name}", hide=hide)
-            c.run(f"echo ilab | sudo -S rm -f {service_file}", hide=hide)
+            c.run(f"sudo systemctl disable {service_name}", hide=hide)
+            c.run(f"sudo rm -f {service_file}", hide=hide)
 
 
 @task(
@@ -568,7 +550,7 @@ def test(c):
     """
     pytest = get_pytest(c)
     with c.cd(DAEMON_DIR):
-        c.run(f"echo ilab | sudo -S {pytest} -v --lf -x tests", pty=True)
+        c.run(f"sudo {pytest} -v --lf -x tests", pty=True)
 
 
 @task
@@ -587,4 +569,4 @@ def test_emane(c):
     """
     pytest = get_pytest(c)
     with c.cd(DAEMON_DIR):
-        c.run(f"echo ilab | sudo -S {pytest} -v --lf -x tests/emane", pty=True)
+        c.run(f"sudo {pytest} -v --lf -x tests/emane", pty=True)

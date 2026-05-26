@@ -2,9 +2,10 @@ import logging
 import tkinter as tk
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image
+from PIL.Image import Resampling
 from PIL.ImageTk import PhotoImage
 
 from core.api.grpc.wrappers import Interface, Link
@@ -22,8 +23,8 @@ logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from core.gui.app import Application
-    from core.gui.graph.manager import CanvasManager
     from core.gui.coreclient import CoreClient
+    from core.gui.graph.manager import CanvasManager
 
 ZOOM_IN: float = 1.1
 ZOOM_OUT: float = 0.9
@@ -48,8 +49,8 @@ class CanvasGraph(tk.Canvas):
         self.manager: "CanvasManager" = manager
         self.core: "CoreClient" = core
         self.selection: dict[int, int] = {}
-        self.select_box: Optional[Shape] = None
-        self.selected: Optional[int] = None
+        self.select_box: Shape | None = None
+        self.selected: int | None = None
         self.nodes: dict[int, CanvasNode] = {}
         self.shadow_nodes: dict[int, ShadowNode] = {}
         self.shapes: dict[int, Shape] = {}
@@ -58,8 +59,8 @@ class CanvasGraph(tk.Canvas):
         # map wireless/EMANE node to the set of MDRs connected to that node
         self.wireless_network: dict[int, set[int]] = {}
 
-        self.drawing_edge: Optional[CanvasEdge] = None
-        self.rect: Optional[int] = None
+        self.drawing_edge: CanvasEdge | None = None
+        self.rect: int | None = None
         self.shape_drawing: bool = False
         self.current_dimensions: tuple[int, int] = dimensions
         self.ratio: float = 1.0
@@ -68,9 +69,9 @@ class CanvasGraph(tk.Canvas):
         self.to_copy: list[CanvasNode] = []
 
         # background related
-        self.wallpaper_id: Optional[int] = None
-        self.wallpaper: Optional[Image.Image] = None
-        self.wallpaper_drawn: Optional[PhotoImage] = None
+        self.wallpaper_id: int | None = None
+        self.wallpaper: Image.Image | None = None
+        self.wallpaper_drawn: PhotoImage | None = None
         self.wallpaper_file: str = ""
         self.scale_option: tk.IntVar = tk.IntVar(value=1)
         self.adjust_to_dim: tk.BooleanVar = tk.BooleanVar(value=False)
@@ -528,7 +529,7 @@ class CanvasGraph(tk.Canvas):
     def get_wallpaper_image(self) -> Image.Image:
         width = int(self.wallpaper.width * self.ratio)
         height = int(self.wallpaper.height * self.ratio)
-        image = self.wallpaper.resize((width, height), Image.ANTIALIAS)
+        image = self.wallpaper.resize((width, height), Resampling.LANCZOS)
         return image
 
     def draw_wallpaper(
@@ -591,7 +592,9 @@ class CanvasGraph(tk.Canvas):
         """
         self.delete(self.wallpaper_id)
         canvas_w, canvas_h = self.width_and_height()
-        image = self.wallpaper.resize((int(canvas_w), int(canvas_h)), Image.ANTIALIAS)
+        image = self.wallpaper.resize(
+            (int(canvas_w), int(canvas_h)), Resampling.LANCZOS
+        )
         image = PhotoImage(image)
         self.draw_wallpaper(image)
 
@@ -643,7 +646,7 @@ class CanvasGraph(tk.Canvas):
         for tag in tags.ORGANIZE_TAGS:
             self.tag_raise(tag)
 
-    def set_wallpaper(self, filename: Optional[str]) -> None:
+    def set_wallpaper(self, filename: str | None) -> None:
         logger.info("setting canvas(%s) background: %s", self.id, filename)
         if filename:
             img = Image.open(filename)
@@ -720,17 +723,12 @@ class CanvasGraph(tk.Canvas):
             )
             # copy configurations and services
             node.core_node.services = core_node.services.copy()
-            node.core_node.config_services = core_node.config_services.copy()
             node.core_node.emane_model_configs = deepcopy(core_node.emane_model_configs)
             node.core_node.wlan_config = deepcopy(core_node.wlan_config)
             node.core_node.mobility_config = deepcopy(core_node.mobility_config)
             node.core_node.service_configs = deepcopy(core_node.service_configs)
-            node.core_node.service_file_configs = deepcopy(
-                core_node.service_file_configs
-            )
-            node.core_node.config_service_configs = deepcopy(
-                core_node.config_service_configs
-            )
+            node.core_node.image = core_node.image
+            node.core_node.compose = core_node.compose
 
             copy_map[canvas_node.id] = node.id
             self.nodes[node.id] = node

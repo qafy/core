@@ -18,6 +18,7 @@
 #include <assert.h>
 
 #include <arpa/inet.h>
+#include <sys/wait.h>
 #include <libgen.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
@@ -38,7 +39,7 @@
 extern int verbose;
 
 static vnode_cliententry_t *vnode_server_newclient(vnode_server_t *server,
-						   int fd);
+                                                   int fd);
 static void vnode_server_delclient(vnode_cliententry_t *client);
 
 static void client_ioerror(vnode_msgio_t *msgio)
@@ -53,13 +54,132 @@ static void client_ioerror(vnode_msgio_t *msgio)
   return;
 }
 
+static void join_path(const char *path1, const char *path2, char *output, size_t n)
+{
+  if (n == 0)
+  {
+    return;
+  }
+  size_t len1 = strlen(path1);
+  if (len1 >= n)
+  {
+    memcpy(output, path1, n - 1);
+    output[n - 1] = 0;
+    return;
+  }
+  memcpy(output, path1, len1);
+  if (path2[0] == 0)
+  {
+    return;
+  }
+  size_t pos = len1;
+  if (output[pos - 1] != '/')
+  {
+    output[pos] = '/';
+    ++pos;
+    if (pos >= n)
+    {
+      output[n - 1] = 0;
+      return;
+    }
+  }
+  if (path2[0] == '/')
+  {
+    ++path2;
+  }
+  size_t len2 = strlen(path2);
+  if (pos + len2 >= n)
+  {
+    memcpy(output + pos, path2, n - pos);
+    output[n - 1] = 0;
+    return;
+  }
+  memcpy(output + pos, path2, len2);
+  pos += len2;
+  output[pos] = 0;
+}
+
+static void vnode_overlayfs(const char *ctrlchnlname, const char *overlaydirname)
+{
+  char *rootfs_overlay = malloc(PATH_MAX);
+  char *workdir = malloc(PATH_MAX);
+  char *rootfs = malloc(PATH_MAX);
+
+  join_path(overlaydirname, "rootfs_overlay", rootfs_overlay, PATH_MAX);
+  int r = mkdir(rootfs_overlay, 0777);
+  if (r)
+    WARN("mkdir(rootfs_overlay) failed");
+  join_path(overlaydirname, "workdir", workdir, PATH_MAX);
+  r = mkdir(workdir, 0777);
+  if (r)
+    WARN("mkdir(workdir) failed");
+  join_path(overlaydirname, "rootfs", rootfs, PATH_MAX);
+  r = mkdir(rootfs, 0777);
+  if (r)
+    WARN("mkdir(rootfs) failed");
+
+  char *mount_options = malloc(2 * PATH_MAX);
+  snprintf(
+      mount_options, 2 * PATH_MAX - 1, "lowerdir=/,upperdir=%s,workdir=%s",
+      rootfs_overlay, workdir);
+  mount_options[2 * PATH_MAX - 1] = 0;
+  r = mount("overlay", rootfs, "overlay", 0, mount_options);
+  free(mount_options);
+  if (r)
+  {
+    WARN("mounting overlayfs failed");
+    goto end;
+  }
+
+  char *ctrchnl_path = strdup(ctrlchnlname);
+  char *ctrchnl_dir = dirname(ctrchnl_path);
+  char *target = malloc(PATH_MAX);
+  join_path(rootfs, ctrchnl_dir, target, PATH_MAX);
+  r = mount(ctrchnl_dir, target, NULL, MS_BIND, NULL);
+  free(target);
+  free(ctrchnl_path);
+  if (r)
+  {
+    WARN("mounting ctrchnl_dir failed");
+    goto end;
+  }
+
+  r = chroot(rootfs);
+  if (r)
+  {
+    WARN("chroot failed");
+    goto end;
+  }
+
+  r = mount(NULL, "/proc", "proc", 0, NULL);
+  if (r)
+  {
+    WARN("mounting /proc failed");
+  }
+  r = mount(NULL, "/sys", "sysfs", 0, NULL);
+  if (r)
+  {
+    WARN("mounting /sys failed");
+  }
+  r = mount(NULL, "/dev", "devtmpfs", 0, NULL);
+  if (r)
+  {
+    WARN("mounting /dev failed");
+  }
+
+end:
+  free(rootfs);
+  free(workdir);
+  free(rootfs_overlay);
+}
+
 static vnode_cliententry_t *vnode_server_newclient(vnode_server_t *server,
-						   int fd)
+                                                   int fd)
 {
   vnode_cliententry_t *client;
   vnode_msghandler_t msghandler[VNODE_MSG_MAX] = {
-    [VNODE_MSG_CMDREQ] = vnode_recv_cmdreq,
-    [VNODE_MSG_CMDSIGNAL] = vnode_recv_cmdsignal,
+      [VNODE_MSG_CMDREQ] = vnode_recv_cmdreq,
+      [VNODE_MSG_CMDSIGNAL] = vnode_recv_cmdsignal,
   };
 
 #ifdef DEBUG
@@ -80,7 +200,7 @@ static vnode_cliententry_t *vnode_server_newclient(vnode_server_t *server,
   TAILQ_INSERT_TAIL(&server->clientlisthead, client, entries);
 
   if (vnode_msgiostart(&client->msgio, server->loop,
-		       client->clientfd, client, client_ioerror, msghandler))
+                       client->clientfd, client, client_ioerror, msghandler))
   {
     WARNX("vnode_msgiostart() failed");
     free(client);
@@ -88,111 +208,6 @@ static vnode_cliententry_t *vnode_server_newclient(vnode_server_t *server,
   }
 
   return client;
-}
-
-static void join_path(const char* path1, const char* path2, char* output, size_t n) {
-    if (n == 0) {
-        return;
-    }
-    size_t len1 = strlen(path1);
-    if (len1 >= n) {
-        memcpy(output, path1, n - 1);
-        output[n - 1] = 0;
-        return;
-    }
-    memcpy(output, path1, len1);
-    if (path2[0] == 0) {
-        return;
-    }
-    size_t pos = len1;
-    if (output[pos - 1] != '/') {
-        output[pos] = '/';
-        ++pos;
-        if (pos >= n) {
-            output[n - 1] = 0;
-            return;
-        }
-    }
-    if (path2[0] == '/') {
-        ++path2;
-    }
-    size_t len2 = strlen(path2);
-    if (pos + len2 >= n) {
-        memcpy(output + pos, path2, n - pos);
-        output[n - 1] = 0;
-        return;
-    }
-    memcpy(output + pos, path2, len2);
-    pos += len2;
-    output[pos] = 0;
-}
-
-static void vnode_overlayfs(const char* ctrlchnlname, const char* overlaydirname) {
-    char* rootfs_overlay = malloc(PATH_MAX);
-    char* workdir = malloc(PATH_MAX);
-    char* rootfs = malloc(PATH_MAX);
-
-    join_path(overlaydirname, "rootfs_overlay", rootfs_overlay, PATH_MAX);
-    int r = mkdir(rootfs_overlay, 0777);
-    if (r)
-        WARN("mkdir(rootfs_overlay) failed");
-    join_path(overlaydirname, "workdir", workdir, PATH_MAX);
-    r = mkdir(workdir, 0777);
-    if (r)
-        WARN("mkdir(workdir) failed");
-    join_path(overlaydirname, "rootfs", rootfs, PATH_MAX);
-    r = mkdir(rootfs, 0777);
-    if (r)
-        WARN("mkdir(rootfs) failed");
-
-    char* mount_options = malloc(2 * PATH_MAX);
-    snprintf(
-        mount_options, 2 * PATH_MAX - 1, "lowerdir=/,upperdir=%s,workdir=%s",
-        rootfs_overlay, workdir
-    );
-    mount_options[2 * PATH_MAX - 1] = 0;
-    r = mount("overlay", rootfs, "overlay", 0, mount_options);
-    free(mount_options);
-    if (r) {
-        WARN("mounting overlayfs failed");
-        goto end;
-    }
-
-    char* ctrchnl_path = strdup(ctrlchnlname);
-    char* ctrchnl_dir = dirname(ctrchnl_path);
-    char* target = malloc(PATH_MAX);
-    join_path(rootfs, ctrchnl_dir, target, PATH_MAX);
-    r = mount(ctrchnl_dir, target, NULL, MS_BIND, NULL);
-    free(target);
-    free(ctrchnl_path);
-    if (r) {
-        WARN("mounting ctrchnl_dir failed");
-        goto end;
-    }
-
-    r = chroot(rootfs);
-    if (r) {
-        WARN("chroot failed");
-        goto end;
-    }
-
-    r = mount(NULL, "/proc", "proc", 0, NULL);
-    if (r) {
-        WARN("mounting /proc failed");
-    }
-    r = mount(NULL, "/sys", "sysfs", 0, NULL);
-    if (r) {
-        WARN("mounting /sys failed");
-    }
-    r = mount(NULL, "/dev", "devtmpfs", 0, NULL);
-    if (r) {
-        WARN("mounting /dev failed");
-    }
-
-end:
-    free(rootfs);
-    free(workdir);
-    free(rootfs_overlay);
 }
 
 static void vnode_server_delclient(vnode_cliententry_t *client)
@@ -257,11 +272,11 @@ static void vnode_child_cb(struct ev_loop *loop, ev_child *w, int revents)
       TAILQ_REMOVE(&server->cmdlisthead, cmd, entries);
 
       if (verbose)
-	INFO("cmd completed %s: pid: %d; cmdid: %d; status %d",
-	     how, w->rpid, cmd->cmdid, status);
+        INFO("cmd completed %s: pid: %d; cmdid: %d; status %d",
+             how, w->rpid, cmd->cmdid, status);
 
       if (vnode_send_cmdstatus(client->clientfd, cmd->cmdid, w->rstatus))
-	WARNX("vnode_send_cmdstatus() failed");
+        WARNX("vnode_send_cmdstatus() failed");
 
       free(cmd);
 
@@ -270,7 +285,8 @@ static void vnode_child_cb(struct ev_loop *loop, ev_child *w, int revents)
   }
 
   WARNX("pid %d not found in client command list: "
-	"completed %s with status %d", w->rpid, how, status);
+        "completed %s with status %d",
+        w->rpid, how, status);
 
   return;
 }
@@ -286,7 +302,7 @@ static void vnode_server_cb(struct ev_loop *loop, ev_io *w, int revents)
     if (fd < 0)
     {
       if (errno != EAGAIN)
-	WARN("accept() failed");
+        WARN("accept() failed");
       break;
     }
 
@@ -301,7 +317,7 @@ static void vnode_server_cb(struct ev_loop *loop, ev_io *w, int revents)
 }
 
 static vnode_server_t *vnode_newserver(struct ev_loop *loop,
-				       int ctrlfd, const char *ctrlchnlname)
+                                       int ctrlfd, const char *ctrlchnlname)
 {
   vnode_server_t *server;
 
@@ -316,7 +332,7 @@ static vnode_server_t *vnode_newserver(struct ev_loop *loop,
   server->loop = loop;
 
   strncpy(server->ctrlchnlname, ctrlchnlname, sizeof(server->ctrlchnlname));
-  server->ctrlchnlname[sizeof(server->ctrlchnlname) -1] = '\0';
+  server->ctrlchnlname[sizeof(server->ctrlchnlname) - 1] = '\0';
   memset(server->pidfilename, 0, sizeof(server->pidfilename));
   server->serverfd = ctrlfd;
 
@@ -376,8 +392,8 @@ void vnode_delserver(vnode_server_t *server)
 }
 
 vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
-		       const char *logfilename, const char *pidfilename,
-		       const char *overlaydirname, const char *chdirname)
+                       const char *logfilename, const char *pidfilename,
+                       const char *overlaydirname, const char *chdirname)
 {
   int ctrlfd;
   unsigned int i;
@@ -422,17 +438,17 @@ vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
       pidfile = fopen(pidfilename, "w");
       if (pidfile != NULL)
       {
-	fprintf(pidfile, "%u\n", pid);
-	fclose(pidfile);
+        fprintf(pidfile, "%u\n", pid);
+        fclose(pidfile);
       }
       else
       {
-	WARN("fopen() failed for '%s'", pidfilename);
+        WARN("fopen() failed for '%s'", pidfilename);
       }
     }
 
     if (newnetns)
-      _exit(0);		       /* nothing else for the parent to do */
+      _exit(0); /* nothing else for the parent to do */
   }
 
   /* try to close any open files */
@@ -446,24 +462,25 @@ vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
   if (!logfilename)
     logfilename = "/dev/null";
 
-#define DUPFILE(filename, mode, fileno)			\
-  do {							\
-    int fd;						\
-    if ((fd = open(filename, mode, 0644)) == -1)	\
-      WARN("open() failed for '%s'", filename);		\
-    else						\
-    {							\
-      if (dup2(fd, fileno) == -1)			\
-	WARN("dup2() failed for " #fileno);		\
-      close(fd);					\
-    }							\
+#define DUPFILE(filename, mode, fileno)          \
+  do                                             \
+  {                                              \
+    int fd;                                      \
+    if ((fd = open(filename, mode, 0644)) == -1) \
+      WARN("open() failed for '%s'", filename);  \
+    else                                         \
+    {                                            \
+      if (dup2(fd, fileno) == -1)                \
+        WARN("dup2() failed for " #fileno);      \
+      close(fd);                                 \
+    }                                            \
   } while (0);
 
   DUPFILE("/dev/null", O_RDONLY, STDIN_FILENO);
   DUPFILE(logfilename,
-	  O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, STDOUT_FILENO);
+          O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, STDOUT_FILENO);
   DUPFILE(logfilename,
-	  O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, STDERR_FILENO);
+          O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, STDERR_FILENO);
 
 #undef DUPFILE
 
@@ -473,7 +490,7 @@ vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
   if (overlaydirname != NULL) {
     vnode_overlayfs(ctrlchnlname, overlaydirname);
   }
-
+  
   if (chdirname && chdir(chdirname))
     WARN("chdir() failed");
 
@@ -486,7 +503,7 @@ vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
   if (pidfilename)
   {
     strncpy(server->pidfilename, pidfilename, sizeof(server->pidfilename));
-    server->pidfilename[sizeof(server->pidfilename) -1] = '\0';
+    server->pidfilename[sizeof(server->pidfilename) - 1] = '\0';
   }
 
   return server;

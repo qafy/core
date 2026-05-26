@@ -9,10 +9,14 @@ Mobility can be provided from a NS2 file or by including mobility commands in a 
 
 Below is the list of files used for this tutorial.
 
-* movements1.txt - a NS2 mobility input file
-* scenario.xml - 3 node CORE xml scenario file  (wireless)
-* scenario.py - 3 node CORE gRPC python script (wireless)
-* printout.py - event listener
+* NS2 mobility input file
+    * /opt/core/share/tutorials/tutorial3/movements1.txt
+* 3 node CORE xml scenario file  (wireless)
+    * /opt/core/share/tutorials/tutorial3/scenario.xml
+* 3 node CORE gRPC python script (wireless)
+    * /opt/core/share/tutorials/tutorial3/scenario.py
+* event listener
+    * /opt/core/share/tutorials/tutorial3/printout.py
 
 ## Running with XML file using NS2 Movement
 
@@ -21,7 +25,7 @@ file, leveraging an NS2 file for mobility.
 
 * Make sure the **core-daemon** is running a terminal
    ```shell
-   sudop core-daemon
+   sudo core-daemon
    ```
 * In another terminal run the GUI
    ```shell
@@ -80,11 +84,11 @@ This section covers using a gRPC script to create and provide scenario movement.
 
 * Make sure the **core-daemon** is running a terminal
    ```shell
-   sudop core-daemon
+   sudo core-daemon
    ```
 * From another terminal run the **scenario.py** script
    ```shell
-   /opt/core/venv/bin/python scenario.py
+   /opt/core/venv/bin/python /opt/core/share/tutorials/tutorial3/scenario.py
    ```
 * In another terminal run the GUI
     ```shell
@@ -136,7 +140,7 @@ This section provides an example for running a script within a node, that
 leverages a control network in CORE for issuing mobility using the gRPC
 API.
 
-* Edit the following line in **/etc/core/core.conf**
+* Edit the following line in **/opt/core/etc/core.conf**
    ```shell
    grpcaddress = 0.0.0.0
    ```
@@ -146,7 +150,7 @@ API.
 * Double click on **n2** to get a terminal window
 * From the terminal window for **n2**, run the script
    ```shell
-   /opt/core/venv/bin/python move-node2.py
+   /opt/core/venv/bin/python /opt/core/share/tutorials/tutorial3/move-node2.py
    ```
 * Observe that node 2 moves and continues to move
 

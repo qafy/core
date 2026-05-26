@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 from google.protobuf.internal.containers import MessageMap
 
@@ -601,7 +600,7 @@ class Node:
     name: str = None
     type: NodeType = NodeType.DEFAULT
     model: str = None
-    position: Position = field(default_factory=lambda: Position (x=0, y=0))
+    position: Position = field(default_factory=lambda: Position(x=0, y=0))
     services: set[str] = field(default_factory=set)
     emane: str = None
     icon: str = None
@@ -615,9 +614,9 @@ class Node:
     canvas: int = None
 
     # configurations
-    emane_model_configs: dict[
-        tuple[str, Optional[int]], dict[str, ConfigOption]
-    ] = field(default_factory=dict, repr=False)
+    emane_model_configs: dict[tuple[str, int | None], dict[str, ConfigOption]] = field(
+        default_factory=dict, repr=False
+    )
     wlan_config: dict[str, ConfigOption] = field(default_factory=dict, repr=False)
     wireless_config: dict[str, ConfigOption] = field(default_factory=dict, repr=False)
     mobility_config: dict[str, ConfigOption] = field(default_factory=dict, repr=False)
@@ -729,9 +728,11 @@ class Session:
     dir: str = None
     user: str = None
     default_services: dict[str, set[str]] = field(default_factory=dict)
-    location: SessionLocation = field(default_factory=lambda: SessionLocation(
-        x=0.0, y=0.0, z=0.0, lat=47.57917, lon=-122.13232, alt=2.0, scale=150.0
-    ))
+    location: SessionLocation = field(
+        default_factory=lambda: SessionLocation(
+            x=0.0, y=0.0, z=0.0, lat=47.57917, lon=-122.13232, alt=2.0, scale=150.0
+        )
+    )
     hooks: dict[str, Hook] = field(default_factory=dict)
     metadata: dict[str, str] = field(default_factory=dict)
     file: Path = None
@@ -852,10 +853,7 @@ class CoreConfig:
     @classmethod
     def from_proto(cls, proto: core_pb2.GetConfigResponse) -> "CoreConfig":
         services = [Service.from_proto(x) for x in proto.services]
-        return CoreConfig(
-            services=services,
-            emane_models=list(proto.emane_models),
-        )
+        return CoreConfig(services=services, emane_models=list(proto.emane_models))
 
 
 @dataclass

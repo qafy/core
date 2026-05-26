@@ -9,7 +9,7 @@ import threading
 import time
 from functools import total_ordering
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Union
+from typing import TYPE_CHECKING, Callable
 
 from core import utils
 from core.config import (
@@ -23,7 +23,7 @@ from core.config import (
     ModelManager,
 )
 from core.emane.nodes import EmaneNet
-from core.emulator.data import EventData, LinkData, LinkOptions
+from core.emulator.data import LinkData, LinkOptions
 from core.emulator.enumerations import EventTypes, LinkTypes, MessageFlags, RegisterTlvs
 from core.errors import CoreError
 from core.executables import BASH
@@ -40,14 +40,14 @@ LEARNING_DISABLED: int = 0
 LEARNING_ENABLED: int = 30000
 
 
-def get_mobility_node(session: "Session", node_id: int) -> Union[WlanNode, EmaneNet]:
+def get_mobility_node(session: "Session", node_id: int) -> WlanNode | EmaneNet:
     try:
         return session.get_node(node_id, WlanNode)
     except CoreError:
         return session.get_node(node_id, EmaneNet)
 
 
-def get_config_int(current: int, config: dict[str, str], name: str) -> Optional[int]:
+def get_config_int(current: int, config: dict[str, str], name: str) -> int | None:
     """
     Convenience function to get config values as int.
 
@@ -63,8 +63,8 @@ def get_config_int(current: int, config: dict[str, str], name: str) -> Optional[
 
 
 def get_config_float(
-    current: Union[int, float], config: dict[str, str], name: str
-) -> Optional[float]:
+    current: int | float, config: dict[str, str], name: str
+) -> float | None:
     """
     Convenience function to get config values as float.
 
@@ -91,7 +91,6 @@ class MobilityManager(ModelManager):
     """
 
     name = "MobilityManager"
-    config_type = RegisterTlvs.WIRELESS
 
     def __init__(self, session: "Session") -> None:
         """
@@ -142,54 +141,6 @@ class MobilityManager(ModelManager):
                     "skipping mobility configuration for unknown node: %s", node_id
                 )
 
-    def handleevent(self, event_data: EventData) -> None:
-        """
-        Handle an Event Message used to start, stop, or pause
-        mobility scripts for a given mobility network.
-
-        :param event_data: event data to handle
-        :return: nothing
-        """
-        event_type = event_data.event_type
-        node_id = event_data.node
-        name = event_data.name
-        try:
-            node = get_mobility_node(self.session, node_id)
-        except CoreError:
-            logger.exception(
-                "ignoring event for model(%s), unknown node(%s)", name, node_id
-            )
-            return
-
-        # name is e.g. "mobility:ns2script"
-        models = name[9:].split(",")
-        for model in models:
-            cls = self.models.get(model)
-            if not cls:
-                logger.warning("ignoring event for unknown model '%s'", model)
-                continue
-            if cls.config_type in [RegisterTlvs.WIRELESS, RegisterTlvs.MOBILITY]:
-                model = node.mobility
-            else:
-                continue
-            if model is None:
-                logger.warning("ignoring event, %s has no model", node.name)
-                continue
-            if cls.name != model.name:
-                logger.warning(
-                    "ignoring event for %s wrong model %s,%s",
-                    node.name,
-                    cls.name,
-                    model.name,
-                )
-                continue
-            if event_type in [EventTypes.STOP, EventTypes.RESTART]:
-                model.stop(move_initial=True)
-            if event_type in [EventTypes.START, EventTypes.RESTART]:
-                model.start()
-            if event_type == EventTypes.PAUSE:
-                model.pause()
-
     def sendevent(self, model: "WayPointMobility") -> None:
         """
         Send an event message on behalf of a mobility model.
@@ -208,14 +159,9 @@ class MobilityManager(ModelManager):
         start_time = int(model.lasttime - model.timezero)
         end_time = int(model.endtime)
         data = f"start={start_time} end={end_time}"
-        event_data = EventData(
-            node=model.id,
-            event_type=event_type,
-            name=f"mobility:{model.name}",
-            data=data,
-            time=str(time.monotonic()),
+        self.session.broadcast_event(
+            event_type, node_id=model.id, name=f"mobility:{model.name}", data=data
         )
-        self.session.broadcast_event(event_data)
 
 
 class WirelessModel(ConfigurableOptions):
@@ -301,10 +247,10 @@ class BasicRangeModel(WirelessModel):
         self.iface_to_pos: dict[CoreInterface, tuple[float, float, float]] = {}
         self.iface_lock: threading.Lock = threading.Lock()
         self.range: int = 0
-        self.bw: Optional[int] = None
-        self.delay: Optional[int] = None
-        self.loss: Optional[float] = None
-        self.jitter: Optional[int] = None
+        self.bw: int | None = None
+        self.delay: int | None = None
+        self.loss: float | None = None
+        self.jitter: int | None = None
         self.promiscuous: bool = False
 
     def setlinkparams(self) -> None:
@@ -320,8 +266,7 @@ class BasicRangeModel(WirelessModel):
                     loss=self.loss,
                     jitter=self.jitter,
                 )
-                iface.options.update(options)
-                iface.set_config()
+                iface.update_options(options)
 
     def get_position(self, iface: CoreInterface) -> tuple[float, float, float]:
         """
@@ -467,8 +412,13 @@ class BasicRangeModel(WirelessModel):
             message_type=message_type,
             type=LinkTypes.WIRELESS,
             node1_id=iface1.node.id,
+            iface1=iface1.get_data(),
             node2_id=iface2.node.id,
+            iface2=iface2.get_data(),
             network_id=self.wlan.id,
+            options=LinkOptions(
+                bandwidth=self.bw, delay=self.delay, loss=self.loss, jitter=self.jitter
+            ),
             color=color,
         )
 
@@ -513,7 +463,7 @@ class WayPoint:
         self,
         _time: float,
         node_id: int,
-        coords: tuple[float, float, Optional[float]],
+        coords: tuple[float, float, float | None],
         speed: float,
     ) -> None:
         """
@@ -526,7 +476,7 @@ class WayPoint:
         """
         self.time: float = _time
         self.node_id: int = node_id
-        self.coords: tuple[float, float, Optional[float]] = coords
+        self.coords: tuple[float, float, float | None] = coords
         self.speed: float = speed
 
     def __eq__(self, other: "WayPoint") -> bool:
@@ -567,10 +517,10 @@ class WayPointMobility(WirelessModel):
         self.queue_copy: list[WayPoint] = []
         self.points: dict[int, WayPoint] = {}
         self.initial: dict[int, WayPoint] = {}
-        self.lasttime: Optional[float] = None
-        self.endtime: Optional[int] = None
+        self.lasttime: float | None = None
+        self.endtime: int | None = None
         self.timezero: float = 0.0
-        self.net: Union[WlanNode, EmaneNet] = get_mobility_node(self.session, self.id)
+        self.net: WlanNode | EmaneNet = get_mobility_node(self.session, self.id)
         # these are really set in child class via confmatrix
         self.loop: bool = False
         self.refresh_ms: int = 50
@@ -713,7 +663,7 @@ class WayPointMobility(WirelessModel):
         nodenum: int,
         x: float,
         y: float,
-        z: Optional[float],
+        z: float | None,
         speed: float,
     ) -> None:
         """
@@ -880,12 +830,12 @@ class Ns2ScriptedMobility(WayPointMobility):
         :param _id: object id
         """
         super().__init__(session, _id)
-        self.file: Optional[Path] = None
-        self.autostart: Optional[str] = None
+        self.file: Path | None = None
+        self.autostart: str | None = None
         self.nodemap: dict[int, int] = {}
-        self.script_start: Optional[str] = None
-        self.script_pause: Optional[str] = None
-        self.script_stop: Optional[str] = None
+        self.script_start: str | None = None
+        self.script_pause: str | None = None
+        self.script_stop: str | None = None
 
     def update_config(self, config: dict[str, str]) -> None:
         self.file = Path(config["file"])

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "core"
-version = "9.1.0"
+version = "9.2.1"
 description = "CORE Common Open Research Emulator"
 authors = ["Boeing Research and Technology"]
 license = "BSD-2-Clause"
@@ -25,28 +25,25 @@ core-cleanup = "core.scripts.cleanup:main"
 
 [tool.poetry.dependencies]
 python = "^3.11"
-cffi = "^2.0.0"
 fabric = "3.2.2"
-grpcio = "1.75.0"
+grpcio = "1.69.0"
 invoke = "2.2.0"
-lxml = "6.0.1"
-netaddr = "0.7.19"
-protobuf = "6.32.1"
+lxml = "5.2.2"
+netaddr = "0.10.1"
+protobuf = "5.29.3"
 pyproj = "3.7.2"
-Pillow = "11.3.0"
 Mako = "1.2.3"
 PyYAML = "6.0.1"
-decorator = "5.2.1"
-lexicon = "3.0.0"
+pillow = "11.1.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "6.2.5"
-grpcio-tools = "1.75.0"
+pytest = "8.3.4"
+grpcio-tools = "1.69.0"
 black = "22.12.0"
-flake8 = "3.8.2"
-isort = "4.3.21"
+flake8 = "7.1.1"
+isort = {version = "5.13.2", extras = ["pyproject"]}
 mock = "4.0.2"
-pre-commit = "2.1.1"
+pre-commit = "4.1.0"
 
 [tool.isort]
 skip_glob = "*_pb2*.py,doc,build"

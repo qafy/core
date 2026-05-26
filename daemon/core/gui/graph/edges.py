@@ -102,21 +102,21 @@ class Edge:
     ) -> None:
         self.app: "Application" = app
         self.manager: CanvasManager = app.manager
-        self.id: Optional[int] = None
-        self.id2: Optional[int] = None
+        self.id: int | None = None
+        self.id2: int | None = None
         self.src: "CanvasNode" = src
-        self.src_shadow: Optional[ShadowNode] = None
+        self.src_shadow: ShadowNode | None = None
         self.dst: Optional["CanvasNode"] = dst
-        self.dst_shadow: Optional[ShadowNode] = None
-        self.link: Optional[Link] = None
+        self.dst_shadow: ShadowNode | None = None
+        self.link: Link | None = None
         self.arc: int = 0
-        self.token: Optional[str] = None
-        self.src_label: Optional[int] = None
-        self.src_label2: Optional[int] = None
-        self.middle_label: Optional[int] = None
-        self.middle_label2: Optional[int] = None
-        self.dst_label: Optional[int] = None
-        self.dst_label2: Optional[int] = None
+        self.token: str | None = None
+        self.src_label: int | None = None
+        self.src_label2: int | None = None
+        self.middle_label: int | None = None
+        self.middle_label2: int | None = None
+        self.dst_label: int | None = None
+        self.dst_label2: int | None = None
         self.color: str = EDGE_COLOR
         self.width: int = EDGE_WIDTH
         self.linked_wireless: bool = False
@@ -167,7 +167,7 @@ class Edge:
             return False
         return self.src.canvas != self.dst.canvas
 
-    def draw(self, state: str) -> None:
+    def draw(self, state: str, organize: bool = True) -> None:
         if not self.has_shadows():
             dst = self.dst if self.dst else self.src
             self.id = self.draw_edge(self.src.canvas, self.src, dst, state)
@@ -188,9 +188,10 @@ class Edge:
             self.dst_shadow = self.src.canvas.get_shadow(self.dst)
             self.id = self.draw_edge(self.src.canvas, self.src, self.dst_shadow, state)
             self.id2 = self.draw_edge(self.dst.canvas, self.src_shadow, self.dst, state)
-        self.src.canvas.organize()
-        if self.has_shadows():
-            self.dst.canvas.organize()
+        if organize:
+            self.src.canvas.organize()
+            if self.has_shadows():
+                self.dst.canvas.organize()
 
     def draw_edge(
         self,
@@ -463,7 +464,7 @@ class Edge:
         else:
             raise ValueError(f"node({node.core_node.name}) does not belong to edge")
 
-    def other_iface(self, node: "CanvasNode") -> Optional[Interface]:
+    def other_iface(self, node: "CanvasNode") -> Interface | None:
         if self.src == node:
             return self.link.iface2 if self.link else None
         elif self.dst == node:
@@ -471,7 +472,7 @@ class Edge:
         else:
             raise ValueError(f"node({node.core_node.name}) does not belong to edge")
 
-    def iface(self, node: "CanvasNode") -> Optional[Interface]:
+    def iface(self, node: "CanvasNode") -> Interface | None:
         if self.src == node:
             return self.link.iface1 if self.link else None
         elif self.dst == node:
@@ -531,17 +532,21 @@ class CanvasEdge(Edge):
     """
 
     def __init__(
-        self, app: "Application", src: "CanvasNode", dst: "CanvasNode" = None
+        self,
+        app: "Application",
+        src: "CanvasNode",
+        dst: "CanvasNode" = None,
+        organize: bool = True,
     ) -> None:
         """
         Create an instance of canvas edge object
         """
         super().__init__(app, src, dst)
-        self.text_src: Optional[int] = None
-        self.text_dst: Optional[int] = None
-        self.asymmetric_link: Optional[Link] = None
-        self.throughput: Optional[float] = None
-        self.draw(tk.NORMAL)
+        self.text_src: int | None = None
+        self.text_dst: int | None = None
+        self.asymmetric_link: Link | None = None
+        self.throughput: float | None = None
+        self.draw(tk.NORMAL, organize)
 
     def is_customized(self) -> bool:
         return self.width != EDGE_WIDTH or self.color != EDGE_COLOR
@@ -626,7 +631,9 @@ class CanvasEdge(Edge):
         if not self.linked_wireless:
             self.draw_link_options()
 
-    def complete(self, dst: "CanvasNode", link: Link = None) -> None:
+    def complete(
+        self, dst: "CanvasNode", link: Link = None, organize: bool = True
+    ) -> None:
         logger.debug(
             "completing wired link from node(%s) to node(%s)",
             self.src.core_node.name,
@@ -653,9 +660,10 @@ class CanvasEdge(Edge):
         self.draw_labels()
         self.check_visibility()
         self.app.core.save_edge(self)
-        self.src.canvas.organize()
-        if self.has_shadows():
-            self.dst.canvas.organize()
+        if organize:
+            self.src.canvas.organize()
+            if self.has_shadows():
+                self.dst.canvas.organize()
         self.manager.edges[self.token] = self
 
     def check_wireless(self) -> None:

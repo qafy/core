@@ -1,7 +1,7 @@
 from enum import Enum
-from typing import Optional
 
 from PIL import Image
+from PIL.Image import Resampling
 from PIL.ImageTk import PhotoImage
 
 from core.api.grpc.wrappers import Node, NodeType
@@ -32,7 +32,7 @@ def from_file(
     width = int(width * scale)
     height = int(height * scale)
     image = Image.open(file_path)
-    image = image.resize((width, height), Image.LANCZOS)
+    image = image.resize((width, height), Resampling.LANCZOS)
     return PhotoImage(image)
 
 
@@ -105,7 +105,7 @@ TYPE_MAP: dict[tuple[NodeType, str], ImageEnum] = {
 }
 
 
-def from_node(node: Node, *, scale: float) -> Optional[PhotoImage]:
+def from_node(node: Node, *, scale: float) -> PhotoImage | None:
     image = None
     image_enum = TYPE_MAP.get((node.type, node.model))
     if image_enum:

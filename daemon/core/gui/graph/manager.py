@@ -4,7 +4,7 @@ import tkinter as tk
 from collections.abc import ValuesView
 from copy import deepcopy
 from tkinter import BooleanVar, messagebox, ttk
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal
 
 from core.api.grpc.wrappers import Link, LinkType, Node, Session, ThroughputsEvent
 from core.gui import nodeutils as nutils
@@ -77,8 +77,8 @@ class CanvasManager:
 
         # canvas interactions
         self.mode: GraphMode = GraphMode.SELECT
-        self.annotation_type: Optional[ShapeType] = None
-        self.node_draw: Optional[NodeDraw] = None
+        self.annotation_type: ShapeType | None = None
+        self.node_draw: NodeDraw | None = None
         self.canvases: dict[int, CanvasGraph] = {}
 
         # global edge management
@@ -111,7 +111,7 @@ class CanvasManager:
         self.throughput_color: str = "#FF0000"
 
         # widget
-        self.notebook: Optional[ttk.Notebook] = None
+        self.notebook: ttk.Notebook | None = None
         self.canvas_ids: dict[str, int] = {}
         self.unique_ids: dict[int, str] = {}
         self.draw()
@@ -260,7 +260,7 @@ class CanvasManager:
             if link.type == LinkType.WIRELESS:
                 self.add_wireless_edge(node1, node2, link)
             else:
-                self.add_wired_edge(node1, node2, link)
+                self.add_wired_edge(node1, node2, link, organize=False)
 
         # organize canvas order
         for canvas in self.canvases.values():
@@ -391,15 +391,17 @@ class CanvasManager:
         if edge:
             edge.delete()
 
-    def add_wired_edge(self, src: CanvasNode, dst: CanvasNode, link: Link) -> None:
+    def add_wired_edge(
+        self, src: CanvasNode, dst: CanvasNode, link: Link, organize: bool
+    ) -> None:
         token = create_edge_token(link)
         if token in self.edges and link.options.unidirectional:
             edge = self.edges[token]
             edge.asymmetric_link = link
             edge.redraw()
         elif token not in self.edges:
-            edge = CanvasEdge(self.app, src, dst)
-            edge.complete(dst, link)
+            edge = CanvasEdge(self.app, src, dst, organize)
+            edge.complete(dst, link, organize)
 
     def add_wireless_edge(self, src: CanvasNode, dst: CanvasNode, link: Link) -> None:
         network_id = link.network_id if link.network_id else None

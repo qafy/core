@@ -11,16 +11,16 @@ from core.errors import CoreError
 from core.location.mobility import BasicRangeModel
 from core.nodes.base import CoreNode
 from core.nodes.network import SwitchNode, WlanNode
-from core.services.utility import SshService
+from core.services.defaults.utilservices.services import DefaultRouteService
 
 
 class TestXml:
-    def test_xml_hooks(self, session: Session, tmpdir: TemporaryFile):
+    def test_xml_hooks(self, session: Session, tmp_path: Path):
         """
         Test save/load hooks in xml.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         """
         # create hooks
         file_name = "runtime_hook.sh"
@@ -34,35 +34,31 @@ class TestXml:
         session.add_hook(state, file_name, data)
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # verify nodes have been recreated
-        runtime_hooks = session.hooks.get(state)
-        assert runtime_hooks
-        runtime_hook = runtime_hooks[0]
-        assert file_name == runtime_hook[0]
-        assert data == runtime_hook[1]
+        hooks = session.hook_manager.script_hooks[state]
+        runtime_data = hooks[file_name]
+        assert runtime_data == data
 
-    def test_xml_ptp(
-        self, session: Session, tmpdir: TemporaryFile, ip_prefixes: IpPrefixes
-    ):
+    def test_xml_ptp(self, session: Session, tmp_path: Path, ip_prefixes: IpPrefixes):
         """
         Test xml client methods for a ptp network.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         :param ip_prefixes: generates ip addresses for nodes
         """
         # create nodes
@@ -78,13 +74,12 @@ class TestXml:
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -98,7 +93,8 @@ class TestXml:
         assert len(session.link_manager.links()) == 0
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # verify nodes have been recreated
         assert session.get_node(node1.id, CoreNode)
@@ -106,13 +102,13 @@ class TestXml:
         assert len(session.link_manager.links()) == 1
 
     def test_xml_ptp_services(
-        self, session: Session, tmpdir: TemporaryFile, ip_prefixes: IpPrefixes
+        self, session: Session, tmp_path: Path, ip_prefixes: IpPrefixes
     ):
         """
-        Test xml client methods for a ptp neetwork.
+        Test xml client methods for a ptp network.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         :param ip_prefixes: generates ip addresses for nodes
         """
         # create nodes
@@ -125,24 +121,21 @@ class TestXml:
         session.add_link(node1.id, node2.id, iface1_data, iface2_data)
 
         # set custom values for node service
-        session.services.set_service(node1.id, SshService.name)
-        service_file = SshService.configs[0]
+        service = node1.services[DefaultRouteService.name]
+        file_name = DefaultRouteService.files[0]
         file_data = "# test"
-        session.services.set_service_file(
-            node1.id, SshService.name, service_file, file_data
-        )
+        service.set_template(file_name, file_data)
 
         # instantiate session
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -154,24 +147,27 @@ class TestXml:
             assert not session.get_node(node2.id, CoreNode)
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # retrieve custom service
-        service = session.services.get_service(node1.id, SshService.name)
+        node1_xml = session.get_node(node1.id, CoreNode)
+        service_xml = node1_xml.services[DefaultRouteService.name]
 
         # verify nodes have been recreated
         assert session.get_node(node1.id, CoreNode)
         assert session.get_node(node2.id, CoreNode)
-        assert service.config_data.get(service_file) == file_data
+        templates = service_xml.get_templates()
+        assert file_data == templates[file_name]
 
     def test_xml_mobility(
-        self, session: Session, tmpdir: TemporaryFile, ip_prefixes: IpPrefixes
+        self, session: Session, tmp_path: Path, ip_prefixes: IpPrefixes
     ):
         """
         Test xml client methods for mobility.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         :param ip_prefixes: generates ip addresses for nodes
         """
         # create wlan
@@ -193,13 +189,12 @@ class TestXml:
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -211,7 +206,8 @@ class TestXml:
             assert not session.get_node(node2.id, CoreNode)
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # retrieve configuration we set originally
         value = str(session.mobility.get_config("test", wlan.id, BasicRangeModel.name))
@@ -222,12 +218,12 @@ class TestXml:
         assert session.get_node(wlan.id, WlanNode)
         assert value == "1"
 
-    def test_network_to_network(self, session: Session, tmpdir: TemporaryFile):
+    def test_network_to_network(self, session: Session, tmp_path: Path):
         """
         Test xml generation when dealing with network to network nodes.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         """
         # create nodes
         switch1 = session.add_node(SwitchNode)
@@ -240,13 +236,12 @@ class TestXml:
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -258,7 +253,8 @@ class TestXml:
             assert not session.get_node(switch2.id, SwitchNode)
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # verify nodes have been recreated
         switch1 = session.get_node(switch1.id, SwitchNode)
@@ -268,13 +264,13 @@ class TestXml:
         assert len(session.link_manager.links()) == 1
 
     def test_link_options(
-        self, session: Session, tmpdir: TemporaryFile, ip_prefixes: IpPrefixes
+        self, session: Session, tmp_path: Path, ip_prefixes: IpPrefixes
     ):
         """
         Test xml client methods for a ptp network.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         :param ip_prefixes: generates ip addresses for nodes
         """
         # create nodes
@@ -296,13 +292,12 @@ class TestXml:
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -314,7 +309,8 @@ class TestXml:
             assert not session.get_node(switch.id, SwitchNode)
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # verify nodes have been recreated
         assert session.get_node(node1.id, CoreNode)
@@ -330,13 +326,13 @@ class TestXml:
         assert options.buffer == link_options.buffer
 
     def test_link_options_ptp(
-        self, session: Session, tmpdir: TemporaryFile, ip_prefixes: IpPrefixes
+        self, session: Session, tmp_path: Path, ip_prefixes: IpPrefixes
     ):
         """
         Test xml client methods for a ptp network.
 
         :param session: session for test
-        :param tmpdir: tmpdir to create data in
+        :param tmp_path: temp path to create data within
         :param ip_prefixes: generates ip addresses for nodes
         """
         # create nodes
@@ -359,13 +355,12 @@ class TestXml:
         session.instantiate()
 
         # save xml
-        xml_file = tmpdir.join("session.xml")
-        file_path = Path(xml_file.strpath)
-        session.save_xml(file_path)
+        xml_file = tmp_path / "session.xml"
+        session.save_xml(xml_file)
 
         # verify xml file was created and can be parsed
-        assert xml_file.isfile()
-        assert ElementTree.parse(file_path)
+        assert xml_file.is_file()
+        assert ElementTree.parse(xml_file)
 
         # stop current session, clearing data
         session.shutdown()
@@ -377,7 +372,8 @@ class TestXml:
             assert not session.get_node(node2.id, CoreNode)
 
         # load saved xml
-        session.open_xml(file_path, start=True)
+        session.directory.mkdir()
+        session.open_xml(xml_file, start=True)
 
         # verify nodes have been recreated
         assert session.get_node(node1.id, CoreNode)
@@ -410,7 +406,7 @@ class TestXml:
 
         # create link
         options1 = LinkOptions()
-        options1.unidirectional = 1
+        options1.unidirectional = True
         options1.bandwidth = 5000
         options1.delay = 10
         options1.loss = 10.5
@@ -421,7 +417,7 @@ class TestXml:
             node1.id, node2.id, iface1_data, iface2_data, options1
         )
         options2 = LinkOptions()
-        options2.unidirectional = 1
+        options2.unidirectional = True
         options2.bandwidth = 10000
         options2.delay = 20
         options2.loss = 10
@@ -452,6 +448,7 @@ class TestXml:
             assert not session.get_node(node2.id, CoreNode)
 
         # load saved xml
+        session.directory.mkdir()
         session.open_xml(file_path, start=True)
 
         # verify nodes have been recreated

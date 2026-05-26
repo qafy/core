@@ -2,7 +2,7 @@
 CORE data objects.
 """
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 import netaddr
 
@@ -55,7 +55,7 @@ class NodeOptions:
     """
 
     name: str = None
-    model: Optional[str] = "PC"
+    model: str | None = "PC"
     canvas: int = None
     icon: str = None
     services: list[str] = field(default_factory=list)
@@ -231,7 +231,7 @@ class LinkData:
     network_id: int = None
     iface1: InterfaceData = None
     iface2: InterfaceData = None
-    options: LinkOptions = field(default_factory=lambda: LinkOptions())
+    options: LinkOptions = field(default_factory=LinkOptions)
     color: str = None
     source: str = None
 

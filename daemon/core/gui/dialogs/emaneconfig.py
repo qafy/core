@@ -3,8 +3,8 @@ emane configuration
 """
 import tkinter as tk
 import webbrowser
-from tkinter import ttk
-from typing import TYPE_CHECKING, Optional
+from tkinter import messagebox, ttk
+from typing import TYPE_CHECKING
 
 import grpc
 
@@ -32,7 +32,7 @@ class EmaneModelDialog(Dialog):
         self.node: Node = node
         self.model: str = f"emane_{model}"
         self.iface_id: int = iface_id
-        self.config_frame: Optional[ConfigFrame] = None
+        self.config_frame: ConfigFrame | None = None
         self.enabled: bool = not self.app.core.is_runtime()
         self.has_error: bool = False
         try:
@@ -70,10 +70,13 @@ class EmaneModelDialog(Dialog):
         button.grid(row=0, column=1, sticky=tk.EW)
 
     def click_apply(self) -> None:
-        self.config_frame.parse_config()
-        key = (self.model, self.iface_id)
-        self.node.emane_model_configs[key] = self.config
-        self.destroy()
+        try:
+            self.config_frame.parse_config()
+            key = (self.model, self.iface_id)
+            self.node.emane_model_configs[key] = self.config
+            self.destroy()
+        except ValueError as e:
+            messagebox.showerror("EMANE Config Error", str(e))
 
 
 class EmaneConfigDialog(Dialog):
@@ -87,7 +90,7 @@ class EmaneConfigDialog(Dialog):
         ]
         model = self.node.emane.split("_")[1]
         self.emane_model: tk.StringVar = tk.StringVar(value=model)
-        self.emane_model_button: Optional[ttk.Button] = None
+        self.emane_model_button: ttk.Button | None = None
         self.enabled: bool = not self.app.core.is_runtime()
         self.draw()
 

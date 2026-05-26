@@ -1,6 +1,7 @@
 """
 Defines the base logic for nodes used within core.
 """
+
 import abc
 import logging
 import shlex
@@ -9,7 +10,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import RLock
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import os
 import netaddr
@@ -20,7 +21,7 @@ from core.errors import CoreCommandError, CoreError
 from core.executables import BASH, MOUNT, TEST, VCMD, VNODED
 from core.nodes.interface import DEFAULT_MTU, CoreInterface
 from core.nodes.netclient import LinuxNetClient, get_net_client
-from core.configservice.dependencies import ServiceDependencies
+from core.services.dependencies import ServiceDependencies
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +146,7 @@ class NodeBase(abc.ABC):
         self.id: int = _id
         self.name: str = name or f"{self.__class__.__name__}{self.id}"
         self.server: "DistributedServer" = server
-        self.model: Optional[str] = None
+        self.model: str | None = None
         self.ifaces: dict[int, CoreInterface] = {}
         self.iface_id: int = 0
         self.position: Position = Position()
@@ -156,8 +157,8 @@ class NodeBase(abc.ABC):
         )
         self.node_net_client: LinuxNetClient = self._get_node_net_client()
         options = options if options else NodeOptions()
-        self.canvas: Optional[int] = options.canvas
-        self.icon: Optional[str] = options.icon
+        self.canvas: int | None = options.canvas
+        self.icon: str | None = options.icon
 
     def _get_node_net_client(self) -> LinuxNetClient:
         """
@@ -399,7 +400,7 @@ class CoreNodeBase(NodeBase):
         """
         super().__init__(session, _id, name, server, options)
         self.services: dict[str, "CoreService"] = {}
-        self.directory: Optional[Path] = None
+        self.directory: Path | None = None
         self.tmpnodedir: bool = False
 
     @abc.abstractmethod
@@ -480,8 +481,8 @@ class CoreNodeBase(NodeBase):
         :return: nothing
         """
         name = service_class.name
-        #if name in self.services:
-        #    raise CoreError(f"node({self.name}) already has service({name})")
+        if name in self.services:
+            raise CoreError(f"node({self.name}) already has service({name})")
         self.services[name] = service_class(self)
 
     def set_service_config(self, name: str, data: dict[str, str]) -> None:
@@ -583,22 +584,16 @@ class CoreNode(CoreNodeBase):
         """
         options = options or CoreNodeOptions()
         super().__init__(session, _id, name, server, options)
-        self.directory: Optional[Path] = options.directory
+        self.directory: Path | None = options.directory
         self.ctrlchnlname: Path = self.session.directory / self.name
-        self.pid: Optional[int] = None
+        self.pid: int | None = None
         self._mounts: list[tuple[Path, Path]] = []
         options = options or CoreNodeOptions()
-        self.model: Optional[str] = options.model
+        self.model: str | None = options.model
         # add services
         services = options.services
         if not services:
-            services = self.session.services.default_services.get(self.model, [])
-        logger.info(
-            "setting node(%s) model(%s) services: %s",
-            self.name,
-            self.model,
-            services,
-        )
+            services = self.session.service_manager.defaults.get(self.model, [])
         for name in services:
             service_class = self.session.service_manager.get_service(name)
             self.add_service(service_class)
@@ -640,7 +635,7 @@ class CoreNode(CoreNodeBase):
             if self.up:
                 raise ValueError("starting a node that is already up")
             overlayfs_path = os.path.abspath(
-            os.path.join(self.session.directory, self.name + '.overlayfs')
+                os.path.join(self.session.directory, self.name + ".overlayfs")
             )
             os.makedirs(overlayfs_path)
             self._overlayfs_path = overlayfs_path
@@ -709,7 +704,7 @@ class CoreNode(CoreNodeBase):
                 logger.exception("error during shutdown")
             finally:
                 self.rmnodedir()
-            shutil.rmtree(self._overlayfs_path)
+                shutil.rmtree(self._overlayfs_path)
 
     def create_cmd(self, args: str, shell: bool = False) -> str:
         """
@@ -825,7 +820,7 @@ class CoreNode(CoreNodeBase):
         self.cmd(f"{MOUNT} -n --bind {src_path} {target_path}")
         self._mounts.append((src_path, target_path))
 
-    def _find_parent_path(self, path: Path) -> Optional[Path]:
+    def _find_parent_path(self, path: Path) -> Path | None:
         """
         Check if there is a mounted parent directory created for this node.
 
@@ -971,7 +966,7 @@ class CoreNetworkBase(NodeBase):
         super().__init__(session, _id, name, server, options)
         mtu = self.session.options.get_int("mtu")
         self.mtu: int = mtu if mtu > 0 else DEFAULT_MTU
-        self.brname: Optional[str] = None
+        self.brname: str | None = None
         self.linked: dict[CoreInterface, dict[CoreInterface, bool]] = {}
         self.linked_lock: threading.Lock = threading.Lock()
 
