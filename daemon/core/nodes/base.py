@@ -1,6 +1,7 @@
 """
 Defines the base logic for nodes used within core.
 """
+
 import abc
 import logging
 import shlex
@@ -11,6 +12,7 @@ from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING
 
+import os
 import netaddr
 
 from core import utils
@@ -632,10 +634,16 @@ class CoreNode(CoreNodeBase):
             self.makenodedir()
             if self.up:
                 raise ValueError("starting a node that is already up")
+            overlayfs_path = os.path.abspath(
+                os.path.join(self.session.directory, self.name + ".overlayfs")
+            )
+            os.makedirs(overlayfs_path)
+            self._overlayfs_path = overlayfs_path
             # create a new namespace for this node using vnoded
             vnoded = (
                 f"{VNODED} -v -c {self.ctrlchnlname} -l {self.ctrlchnlname}.log "
-                f"-p {self.ctrlchnlname}.pid"
+                f"-p {self.ctrlchnlname}.pid "
+                f"-o {overlayfs_path}"
             )
             if self.directory:
                 vnoded += f" -C {self.directory}"
@@ -696,6 +704,7 @@ class CoreNode(CoreNodeBase):
                 logger.exception("error during shutdown")
             finally:
                 self.rmnodedir()
+                shutil.rmtree(self._overlayfs_path)
 
     def create_cmd(self, args: str, shell: bool = False) -> str:
         """

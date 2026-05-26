@@ -40,6 +40,6 @@ typedef struct cliententry {
 
 vnode_server_t *vnoded(int newnetns, const char *ctrlchnlname,
 		       const char *logfilename, const char *pidfilename,
-		       const char *chdirname);
+		       const char *overlaydirname, const char *chdirname);
 void vnode_delserver(vnode_server_t *server);
 #endif	/* _VNODE_SERVER_H_ */
